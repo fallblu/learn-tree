@@ -2,9 +2,9 @@
 
 This repository is a personal record of everything learned, being learned, or
 planned, organized as one tree of topics under `tree/`. Four project skills
-work on it: `/learn-plan` (lay out a curriculum), `/learn` (run one tutoring
-session and record the result), `/learn-review` (re-test what is due) and
-`/learn-status` (show progress). The teaching method itself is the `tutor`
+work on it: `/learn-plan` (lay out or revise a curriculum), `/learn` (run one
+tutoring session and record the result), `/learn-review` (re-test what is due)
+and `/learn-status` (show progress). The teaching method itself is the `tutor`
 skill, which `/learn` and `/learn-review` invoke.
 
 ## Two repositories
@@ -12,25 +12,34 @@ skill, which `/learn` and `/learn-review` invoke.
 This repository holds the tooling and is public. `tree/` is ignored here and is
 its own git repository with a private remote, because it holds personal
 progress and session logs. Commit learning data with `git -C tree ...`; never
-add anything under `tree/` to this repository. `/learn` and `/learn-review`
-make one local commit in `tree/` when they close and never push.
+add anything under `tree/` to this repository. `/learn`, `/learn-review` and
+`/learn-plan` make one local commit in `tree/` when they finish and never push.
 
 Run commands from the repository root; do not `cd` into `tree/`.
 
 ## Layout
 
 Every topic is a directory containing a `node.md`. Nesting directories nests
-topics. A node with child nodes is a **branch**; a node without is a **leaf**,
-and a leaf is scoped to one tutoring session's worth of material.
+topics. A node with child nodes is a **branch**; a node without is a **leaf**.
+A leaf is the unit that is assessed and marked done. A leaf of short-answer
+subskills is sized for one session of about ninety minutes; a leaf of proofs
+or formal proofs follows one section of its source and takes several.
 
 ```
-tree/cpp/node.md                                   branch
-tree/cpp/core-language/node.md                     branch
-tree/cpp/core-language/classes/node.md             leaf
-tree/cpp/core-language/classes/sessions/2026-12-04.md   log
-tree/cpp/core-language/classes/work/                    exercise files
-tree/cpp/core-language/classes/notes.md                 written by the scribe
+tree/cpp/node.md                                                    branch
+tree/cpp/core-language/node.md                                      branch
+tree/cpp/core-language/classes-and-ownership/classes/node.md        leaf
+tree/cpp/core-language/classes-and-ownership/classes/sessions/2026-12-04.md   log
+tree/cpp/core-language/classes-and-ownership/classes/work/          exercise files
+tree/cpp/core-language/classes-and-ownership/classes/notes.md       written by the scribe
+tree/focus.yaml                                                     optional focus list
+tree/lean/                                                          shared Lean project
 ```
+
+Directories named `work` or `sessions`, and hidden directories, never hold
+nodes; the tool does not look inside them. A directory without a `node.md`
+directly under `tree/` (such as a shared project for a proof assistant) is not
+part of the tree.
 
 ## node.md
 
@@ -38,32 +47,64 @@ Frontmatter, then a short prose body (scope for a leaf, summary for a branch).
 
 ```yaml
 ---
-id: cpp-core-language-classes   # unique, kebab-case, never changed once written
+id: cpp-core-language-classes-and-ownership-classes   # unique, kebab-case, never changed once written
 title: Classes
-order: 3                        # position among siblings
-prerequisites: [cpp-core-language-functions]   # node ids; optional
+order: 1                        # position among siblings
+prerequisites: [cpp-core-language-foundations]   # node ids; optional
+source: "§9.1-9.4"              # the text, chapter or sections followed; optional
 # leaves only:
-status: planned                 # planned | active | done
+status: planned                 # planned | active | done | dropped
 target_level: 4                 # 4 by default, 5 for full mastery
 subskills:                      # 4-10 per leaf
   - name: Constructors and member initialization
     level: 0                    # 0-5, defined in the tutor skill
     last_tested: null           # YYYY-MM-DD of the last time it was actually tested
+    unaided: 1                  # unaided checks in a row, while below level 4
+    interval: 42                # days to the next review, once reviews have stretched it
 ---
 ```
 
 - Refer to nodes by `id`, never by path, so directories can be moved freely.
+  An id is never changed and never reused. Commands accept a unique ending or
+  fragment of an id in its place.
+- Titles are title case for a root and sentence case below it.
 - Branches store no status, levels or progress; `tools/tree.py` derives them
   from the leaves.
-- A prerequisite on a branch applies to every leaf under it. A prerequisite
-  normally comes earlier in tree order than the node that names it; it may
-  come later when two branches need each other, and `next` then skips the
-  leaf until the prerequisite is done. Prerequisites may not form a cycle,
-  and a node may not name itself, an ancestor or a descendant.
-- `level`, `last_tested` and `status` are written with `tools/tree.py record`
-  and `mark`, never by hand.
+- A prerequisite on a branch applies to every leaf under it. List every node
+  whose material is used, unless an ancestor's prerequisite or another listed
+  one already implies it. A prerequisite normally comes earlier in tree order
+  than the node that names it; it may come later when two branches need each
+  other, and `next` then skips the leaf until the prerequisite is done.
+  Prerequisites may not form a cycle, and a node may not name itself, an
+  ancestor or a descendant.
+- `level`, `last_tested`, `unaided`, `interval` and `status` are written with
+  `tools/tree.py record` and `mark`, never by hand. `unaided` and `interval`
+  appear only when they carry information.
+- Level 4 and above take two unaided checks in a row; `record` refuses them
+  otherwise.
 - A done leaf stays done if a later review drops a subskill below target. It
   has **slipped**: `due` lists it first and `status` reports it.
+- A **dropped** leaf is retired. It keeps its logs and is left out of `next`,
+  `due`, progress and its branches' status. A dropped prerequisite counts as
+  met.
+- Once a leaf has logs its subskills stay in place: reword one to correct it,
+  add new ones at the end, never remove, reorder or repurpose one. `check`
+  rejects a removal; `check --lint` lists rewordings.
+
+## Reviews
+
+A subskill at level 3 or above, or in a done leaf, comes up for review. The
+first wait is set by its level: 7 days at 3, 21 at 4, 60 at 5. Each review it
+passes doubles the wait it has just survived, up to a year, and the result is
+stored as `interval`. A review that lowers the level starts again from the
+first wait for the new level.
+
+## Focus
+
+`tree/focus.yaml` is an optional list of node ids. With it, a bare `next` (and
+so a bare `/learn`) rotates through those nodes, taking the one studied least
+recently; without it, `next` follows tree order from the first root. Set it
+with `tools/tree.py focus <id>...`.
 
 ## Session logs
 
@@ -73,10 +114,14 @@ frontmatter:
 
 ```yaml
 ---
-node: cpp-core-language-classes
+node: cpp-core-language-classes-and-ownership-classes
 date: 2026-12-04
 kind: session      # session | review
 state: open        # open | closed
+started: "2026-12-04 14:05"
+subskills:         # the leaf's subskill names as they stood; "#3" in the log is the third
+- Constructors and member initialization
+ended: "2026-12-04 15:40"      # written by close
 ---
 ```
 
@@ -87,25 +132,35 @@ state: open        # open | closed
 - A log is appended to while it is `open`, as the session goes, and closed
   with `tools/tree.py close <id>`. A closed log is never edited; correct it
   with a new log.
+- `log --kind review` prints the leaf's review log again if one was opened
+  earlier the same day, and closes one left open on an earlier day.
 - The body's sections are defined in the `/learn` skill.
 
 ## work/
 
-Exercise files the learner wrote during sessions on a leaf. Source only; build
-output goes to a temporary directory.
+Exercise files the learner wrote during sessions on a leaf: programs, formal
+proofs, and written proofs as Markdown, LaTeX or photographs. Source only;
+build output goes to a temporary directory or to a shared project outside the
+leaf, and `tree/.gitignore` keeps the usual build directories out.
+
+When a root needs a shared project (a proof assistant with a large library),
+its scope names the project directory, the pinned library version and the
+command that checks a file.
 
 ## notes.md
 
 Synthesized notes, one per node, written only by the `scribe` agent and rebuilt
 from the session logs each time. Do not edit them by hand in a session; fix the
 source (a new session log) and re-run the scribe. To refresh one manually, ask
-for the scribe agent to be run on a leaf id.
+for the scribe agent to be run on a leaf id. The scribe refreshes the notes of
+the leaf's parent branch as well; a branch further up is refreshed when the
+scribe is given its id.
 
 Leaf format:
 
 ```markdown
 ---
-node: cpp-core-language-classes
+node: cpp-core-language-classes-and-ownership-classes
 updated: 2026-12-04
 sessions: [2026-12-01, 2026-12-04]
 ---
@@ -144,7 +199,7 @@ Branch format:
 node: cpp-core-language
 updated: 2026-12-04
 ---
-# Core Language
+# Core language
 
 ## Where things stand
 Progress across the branch in a few sentences.
@@ -163,6 +218,8 @@ Strengths and misconceptions that show up in more than one child.
   when the tutor changed it under its own evaluation rules; never round up when
   writing to disk.
 - Set `last_tested` only for subskills that were actually questioned that day.
+- Say whether each check was unaided (`record --unaided`); a check that failed
+  or needed help is recorded without it.
 - After any write under `tree/`, run `python3 tools/tree.py check` and fix what
   it reports. A hook in `.claude/settings.json` also runs it after every
   write there and reports problems back.
@@ -170,10 +227,12 @@ Strengths and misconceptions that show up in more than one child.
 ## tools/tree.py
 
 Read: `list [id] [--depth n]`, `next [id]`, `show <id>`,
-`due [--under id] [--exclude id] [--limit n]`, `status [id] [--depth n]`,
-`check`.
-Write: `record <id> <n> [level]`, `mark <id> <status>`,
-`log <id> [--kind session|review]`, `close <id>`.
-Use it instead of reading or editing the tree by hand. Only subskills at level
-3 or above, or in done leaves, come up for review. Tests:
-`python3 -m unittest discover tests`.
+`due [--under id] [--exclude id] [--prefer id] [--limit n]`,
+`status [id] [--depth n]`, `check [--lint]`, `focus`.
+Write: `record <id> <n> [level] [--unaided] [--date d]`, `mark <id> <status>`,
+`log <id> [--kind session|review]`, `close <id>`, `focus <id>...`,
+`focus --clear`.
+Use it instead of reading or editing the tree by hand. `check --lint` adds
+advice that is not an error: prerequisites already implied or pointing later,
+leaves above eight subskills, subskills that read alike, and subskills
+reworded since a log. Tests: `python3 -m unittest discover tests`.
