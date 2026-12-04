@@ -172,6 +172,13 @@ class TreeTest(unittest.TestCase):
         self.ok("mark", "a-one", "done")
         self.assertIn("status: done", self.read("a/one/node.md"))
 
+    def test_mark_planned_refused_once_levels_are_recorded(self):
+        self.ok("record", "a-one", "1", "2")
+        self.assertIn("cannot be planned", self.fails("mark", "a-one", "planned"))
+        self.ok("check")
+        self.ok("mark", "b-one", "active")
+        self.ok("mark", "b-one", "planned")
+
     # due
 
     def test_due_skips_material_still_being_learned(self):

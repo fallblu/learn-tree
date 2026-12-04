@@ -617,6 +617,9 @@ def cmd_mark(args, roots, by_id):
         if short:
             sys.exit(f"{node.id} cannot be done: {len(short)} subskill(s) below "
                      f"target {node.target}")
+    if args.status == "planned" and any(s.get("level", 0) for s in node.subskills):
+        sys.exit(f"{node.id} cannot be planned: it has recorded levels; "
+                 "use active")
     old = node.meta.get("status")
     lines, end = frontmatter_lines(node.path)
     set_key(lines, 1, end, 0, "status", args.status)
