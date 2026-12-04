@@ -54,7 +54,7 @@ FOCUS = TREE / "focus.yaml"
 STATUSES = ("planned", "active", "done", "dropped")
 LOG_KINDS = ("session", "review")
 LOG_STATES = ("open", "closed")
-NODE_KEYS = {"id", "title", "order", "prerequisites"}
+NODE_KEYS = {"id", "title", "order", "prerequisites", "source"}
 LEAF_KEYS = {"status", "target_level", "subskills"}
 SUBSKILL_KEYS = {"name", "level", "last_tested", "interval", "unaided"}
 # Level 4 and above take this many unaided checks in a row.
@@ -450,6 +450,9 @@ def cmd_show(args, roots, by_id):
             state = by_id[p].status() if p in by_id else "MISSING"
             via = "" if n is node else f" (from {n.id})"
             print(f"prerequisite: {p} ({state}){via}")
+    for n in node.ancestors() + [node]:
+        if n.meta.get("source"):
+            print(f"source: {n.meta['source']}" + ("" if n is node else f" (from {n.id})"))
     if node.is_leaf:
         reviewed = node.status() == "done"
         for i, s in enumerate(node.subskills, 1):

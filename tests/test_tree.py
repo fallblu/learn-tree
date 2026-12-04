@@ -371,6 +371,13 @@ class TreeTest(unittest.TestCase):
         self.assertIn(" 1. [", out)
         self.assertIn("prerequisite: a-one (planned)", out)
 
+    def test_show_prints_sources_of_a_node_and_its_ancestors(self):
+        self.write("a/node.md", branch("a", 1).replace("order: 1", "order: 1\nsource: The Book, 3rd ed."))
+        self.write("a/one/node.md", leaf("a-one", 1).replace("order: 1", 'order: 1\nsource: "§1.2"'))
+        out = self.ok("show", "a-one")
+        self.assertIn("source: The Book, 3rd ed. (from a)\nsource: §1.2\n", out)
+        self.ok("check")
+
     # logs
 
     def test_log_names_order_and_close(self):
