@@ -39,9 +39,12 @@ Split the subject top-down until every leaf is one session:
   merge it with a sibling.
 - Keep the tree shallow: add a level only when a branch would otherwise have
   more than about 8 children.
-- Order siblings so each builds on the ones before it. Add `prerequisites` only
-  for dependencies that sibling order does not already express, including
-  dependencies on nodes elsewhere in the tree.
+- Order siblings so each builds on the ones before it; that order is the
+  default path through the tree. Record a real dependency in `prerequisites`
+  as well, whether it is on an earlier sibling or on a node elsewhere in the
+  tree, because that is what warns the user when they jump to a node out of
+  order. Do not list a sibling merely because it comes first, and never let a
+  prerequisite point at a node that comes later in tree order.
 - Material the user already knows well still gets a leaf; the tutor's diagnostic
   will place them quickly. Do not pre-fill levels above 0.
 
