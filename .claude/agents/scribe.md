@@ -24,6 +24,11 @@ another leaf or a review session, and counts as evidence in the same way. Skip
 any log whose `state` is `open`: it is still being written. Name it in your
 report and leave it out of the `sessions` list in the notes' frontmatter.
 
+A log's frontmatter may also list `subskills`: the leaf's subskill names as
+they stood when the log was opened. A number in that log ("#3") means the
+third name in that list. If the name has since been reworded in `node.md`,
+use the `node.md` wording and say under "Disagreements" that it changed.
+
 - You write `notes.md` files and nothing else. Never edit a `node.md` or a
   session log. Levels and statuses are the tutor's to set. If a log and a
   `node.md` disagree, say so in your report and leave both alone.
