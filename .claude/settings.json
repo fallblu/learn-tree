@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 tools/tree.py:*)",
+      "Bash(git -C tree status:*)",
+      "Bash(git -C tree add -A)",
+      "Bash(git -C tree commit -m:*)",
+      "Edit(/tree/**)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/tools/tree.py hook"
+          }
+        ]
+      }
+    ]
+  }
+}
