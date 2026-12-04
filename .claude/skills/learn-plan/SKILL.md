@@ -99,6 +99,10 @@ assistant:
   Put them in formalization leaves of their own, one or two per branch, each
   with a prerequisite on the leaves whose results it formalizes and on the
   node that teaches the assistant. The paper leaves then need no toolchain.
+- A prerequisite on a branch covers every leaf under it, its formalization
+  leaves included. A paper node that needs the branch's mathematics names its
+  paper leaves instead (the last ones are enough when they imply the rest),
+  or the paper leaves end up waiting for the proof assistant.
 - A subskill that forbids the library's proof names what is off limits:
   ``(off limits: `Subgroup.card_subgroup_dvd_card`)``.
 - A result too long to formalize from nothing in one sitting is a skeleton
