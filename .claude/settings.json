@@ -3,8 +3,18 @@
     "allow": [
       "Bash(python3 tools/tree.py:*)",
       "Bash(git -C tree status:*)",
+      "Bash(git -C tree log:*)",
+      "Bash(git -C tree diff:*)",
       "Bash(git -C tree add -A)",
       "Bash(git -C tree commit -m:*)",
+      "Bash(tree/lean/check:*)",
+      "Bash(g++:*)",
+      "Bash(clang++:*)",
+      "Bash(ocaml:*)",
+      "Bash(dune:*)",
+      "Bash(python3:*)",
+      "Bash(psql:*)",
+      "Bash(agda:*)",
       "Edit(/tree/**)"
     ]
   },
