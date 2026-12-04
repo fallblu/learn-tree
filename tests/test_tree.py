@@ -182,6 +182,22 @@ class TreeTest(unittest.TestCase):
         self.fails("record", "a-one", "1", "--date", ago(-1))
         self.fails("record", "a-one", "1", "--date", "yesterday")
 
+    def test_passed_reviews_double_the_interval_and_a_failure_resets_it(self):
+        self.write("a/one/node.md", leaf("a-one", 1, "active", (4, 4, 4, 4), ago(30)))
+        self.assertIn("next review in 60 days", self.ok("record", "a-one", "1"))
+        self.assertIn("    interval: 60\n", self.read("a/one/node.md"))
+        # An early review does not shorten the wait already earned.
+        self.assertIn("next review in 60 days", self.ok("record", "a-one", "1"))
+        self.assertIn("next review in 7 days", self.ok("record", "a-one", "1", "3"))
+        self.assertNotIn("interval", self.read("a/one/node.md"))
+        text = self.read("a/one/node.md").replace(f"last_tested: {ago(30)}",
+                                                  f"last_tested: {ago(30)}\n    interval: 300", 1)
+        self.write("a/one/node.md", text)
+        self.assertNotIn("a-one | #2", self.ok("due", "--limit", "9"))
+        self.assertIn("a-one | #3", self.ok("due", "--limit", "9"))
+        self.write("a/one/node.md", text.replace("interval: 300", "interval: soon"))
+        self.assertIn("interval must be a number of days", self.fails("check"))
+
     def test_record_inserts_missing_keys(self):
         text = leaf("a-one", 1).replace("    level: 0\n    last_tested: null\n", "", 1)
         self.write("a/one/node.md", text)

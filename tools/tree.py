@@ -44,11 +44,13 @@ LOG_KINDS = ("session", "review")
 LOG_STATES = ("open", "closed")
 NODE_KEYS = {"id", "title", "order", "prerequisites"}
 LEAF_KEYS = {"status", "target_level", "subskills"}
-SUBSKILL_KEYS = {"name", "level", "last_tested"}
+SUBSKILL_KEYS = {"name", "level", "last_tested", "interval"}
 # Directory names that never hold nodes; hidden directories are skipped too.
 NOT_NODES = ("work", "sessions")
-# Days until a subskill at a given level is due for review again.
+# Days until a subskill at a given level is first due for review. Each review
+# it passes after that doubles the wait, up to MAX_REVIEW_DAYS.
 REVIEW_DAYS = {0: 1, 1: 2, 2: 3, 3: 7, 4: 21, 5: 60}
+MAX_REVIEW_DAYS = 365
 # Below this level a subskill is still being learned, not reviewed.
 REVIEW_FROM_LEVEL = 3
 FRONTMATTER = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)(.*)\Z", re.S)
@@ -181,6 +183,25 @@ def as_date(value):
     return None
 
 
+def review_days(sub):
+    """Days after `last_tested` at which a subskill is due: its own interval
+    once passed reviews have stretched it, else the first one for its level."""
+    return sub.get("interval") or REVIEW_DAYS.get(sub.get("level", 0), 7)
+
+
+def next_interval(sub, new_level, tested):
+    """The wait after a test on date `tested` that left the level at
+    `new_level`. A lowered level starts again from the first interval. A level
+    that held or rose waits twice as long as the gap just survived, and never
+    less than before."""
+    first = REVIEW_DAYS[new_level]
+    before = as_date(sub.get("last_tested"))
+    if new_level < sub.get("level", 0) or not before:
+        return first
+    survived = (tested - before).days
+    return max(first, sub.get("interval") or 0, min(MAX_REVIEW_DAYS, 2 * survived))
+
+
 def find(by_id, node_id):
     if node_id not in by_id:
         sys.exit(f"no node with id {node_id!r}; run `tools/tree.py list`")
@@ -296,7 +317,7 @@ def due_rows(leaves, today):
             tested, level = as_date(s.get("last_tested")), s.get("level", 0)
             if not tested or (level < REVIEW_FROM_LEVEL and not done):
                 continue
-            overdue = (today - tested).days - REVIEW_DAYS.get(level, 7)
+            overdue = (today - tested).days - review_days(s)
             if overdue >= 0:
                 rows.append((done and level < node.target, overdue, node, i, s, tested))
     rows.sort(key=lambda r: (not r[0], -r[1]))
@@ -346,9 +367,13 @@ def cmd_show(args, roots, by_id):
             via = "" if n is node else f" (from {n.id})"
             print(f"prerequisite: {p} ({state}){via}")
     if node.is_leaf:
+        reviewed = node.status() == "done"
         for i, s in enumerate(node.subskills, 1):
+            tested, note = as_date(s.get("last_tested")), ""
+            if tested and (reviewed or s.get("level", 0) >= REVIEW_FROM_LEVEL):
+                note = f"; review due {tested + datetime.timedelta(days=review_days(s))}"
             print(f"  {i:>2}. [{bar(s.get('level', 0) / 5)}] {s.get('level', 0)}/5  "
-                  f"{s.get('name')}  (last tested: {s.get('last_tested') or 'never'})")
+                  f"{s.get('name')}  (last tested: {s.get('last_tested') or 'never'}{note})")
         if node.slipped():
             print(f"slipped: {len(node.slipped())} subskill(s) below target on a done leaf")
         logs = session_logs(node)
@@ -504,6 +529,10 @@ def collect_problems(roots, by_id, problems):
                 problems.append(f"{where}: {s['name']!r} has a level but was never tested")
             if level > 0 and status == "planned":
                 problems.append(f"{where}: {s['name']!r} has a level but the leaf is planned")
+            days = s.get("interval")
+            if days is not None and (isinstance(days, bool) or not isinstance(days, int)
+                                     or days < 1):
+                problems.append(f"{where}: {s['name']!r} interval must be a number of days")
         for log in logs:
             lwhere = str(rel(log))
             if not LOG_NAME.match(log.stem):
@@ -569,12 +598,18 @@ def frontmatter_lines(path):
 
 
 def set_key(lines, start, end, indent, key, value):
-    """Set `key: value` among lines[start:end] at the given indent; insert if absent."""
+    """Set `key: value` among lines[start:end] at the given indent, inserting it
+    if absent; a value of None removes the key. Returns the change in length."""
     pat = re.compile(rf"^{' ' * indent}{re.escape(key)}:")
     for i in range(start, end):
         if pat.match(lines[i]):
+            if value is None:
+                del lines[i]
+                return -1
             lines[i] = f"{' ' * indent}{key}: {value}"
             return 0
+    if value is None:
+        return 0
     lines.insert(end, f"{' ' * indent}{key}: {value}")
     return 1
 
@@ -627,8 +662,12 @@ def cmd_record(args, roots, by_id):
         stop += 1
     while not lines[stop - 1].strip():
         stop -= 1
+    days = next_interval(sub, new, as_date(today))
     added = set_key(lines, start + 1, stop, dash + 2, "level", new)
     added += set_key(lines, start + 1, stop + added, dash + 2, "last_tested", today)
+    # Stored only once it differs from the first interval for the level.
+    added += set_key(lines, start + 1, stop + added, dash + 2, "interval",
+                     days if days != REVIEW_DAYS[new] else None)
     activated = node.meta.get("status") == "planned"
     if activated:
         set_key(lines, 1, end + added, 0, "status", "active")
@@ -637,6 +676,8 @@ def cmd_record(args, roots, by_id):
     change = f"{old} -> {new}" if new != old else f"held at {old}"
     print(f"{node.id} #{args.n} {sub.get('name')!r}: {change}, last tested {today} "
           f"(was {before})")
+    if new >= REVIEW_FROM_LEVEL:
+        print(f"next review in {days} days")
     if activated:
         print("status: planned -> active")
     if node.status() == "done" and new < node.target:
