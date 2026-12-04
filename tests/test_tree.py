@@ -113,6 +113,11 @@ class TreeTest(unittest.TestCase):
         self.write("b/one/node.md", leaf("b-one", 1, "done", (4, 4, 2, 4), ago(1)))
         self.ok("check")
 
+    def test_load_skips_work_sessions_and_hidden_directories(self):
+        for folder in ("a/one/work/demo", "a/one/sessions/x", ".lake/packages/p", "a/.cache"):
+            self.write(f"{folder}/node.md", "not a node")
+        self.assertIn("OK: 5 nodes", self.ok("check"))
+
     # record and mark
 
     def test_record_sets_level_date_and_activates(self):

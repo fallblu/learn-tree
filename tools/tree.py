@@ -39,6 +39,8 @@ BASE = TREE.parent
 STATUSES = ("planned", "active", "done")
 LOG_KINDS = ("session", "review")
 LOG_STATES = ("open", "closed")
+# Directory names that never hold nodes; hidden directories are skipped too.
+NOT_NODES = ("work", "sessions")
 # Days until a subskill at a given level is due for review again.
 REVIEW_DAYS = {0: 1, 1: 2, 2: 3, 3: 7, 4: 21, 5: 60}
 # Below this level a subskill is still being learned, not reviewed.
@@ -115,10 +117,19 @@ def parse(path):
     return Node(path, meta, m.group(2))
 
 
+def node_files():
+    """Every node.md under the tree, without descending into exercise files,
+    logs or hidden directories such as a build cache."""
+    for folder, dirs, files in os.walk(TREE):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in NOT_NODES)
+        if "node.md" in files:
+            yield Path(folder) / "node.md"
+
+
 def load():
     """Return (roots, nodes_by_id, problems)."""
     by_dir, problems = {}, []
-    for path in sorted(TREE.rglob("node.md")):
+    for path in node_files():
         try:
             by_dir[path.parent] = parse(path)
         except (ValueError, yaml.YAMLError) as e:
