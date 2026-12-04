@@ -39,6 +39,9 @@ BASE = TREE.parent
 STATUSES = ("planned", "active", "done")
 LOG_KINDS = ("session", "review")
 LOG_STATES = ("open", "closed")
+NODE_KEYS = {"id", "title", "order", "prerequisites"}
+LEAF_KEYS = {"status", "target_level", "subskills"}
+SUBSKILL_KEYS = {"name", "level", "last_tested"}
 # Directory names that never hold nodes; hidden directories are skipped too.
 NOT_NODES = ("work", "sessions")
 # Days until a subskill at a given level is due for review again.
@@ -448,10 +451,20 @@ def collect_problems(roots, by_id, problems):
                 nested = True
                 problems.append(f"{where}: prerequisite {p!r} is the node itself, "
                                 "one of its ancestors or one of its descendants")
+        notes = node.dir / "notes.md"
+        if notes.exists():
+            try:
+                if parse(notes).meta.get("node") != node.id:
+                    problems.append(f"{rel(notes)}: `node` is not {node.id!r}")
+            except (ValueError, yaml.YAMLError) as e:
+                problems.append(f"{rel(notes)}: {e}")
+        for key in node.meta:
+            if key in LEAF_KEYS and not node.is_leaf:
+                problems.append(f"{where}: `{key}` belongs on a leaf, not a branch")
+            elif key not in NODE_KEYS | LEAF_KEYS:
+                problems.append(f"{where}: unknown key `{key}`")
         logs = session_logs(node)
         if not node.is_leaf:
-            if node.subskills:
-                problems.append(f"{where}: branch node has subskills")
             if logs:
                 problems.append(f"{where}: branch node has session logs")
             continue
@@ -466,6 +479,8 @@ def collect_problems(roots, by_id, problems):
             if not isinstance(s, dict) or not s.get("name"):
                 problems.append(f"{where}: subskill without a name")
                 continue
+            for key in s.keys() - SUBSKILL_KEYS:
+                problems.append(f"{where}: {s['name']!r} has unknown key `{key}`")
             level, tested = s.get("level", 0), s.get("last_tested")
             if isinstance(level, bool) or level not in range(6):
                 problems.append(f"{where}: {s['name']!r} level must be 0-5")
@@ -492,13 +507,6 @@ def collect_problems(roots, by_id, problems):
                 problems.append(f"{lwhere}: kind must be one of {LOG_KINDS}")
             if meta.get("state") not in LOG_STATES:
                 problems.append(f"{lwhere}: state must be one of {LOG_STATES}")
-        notes = node.dir / "notes.md"
-        if notes.exists():
-            try:
-                if parse(notes).meta.get("node") != node.id:
-                    problems.append(f"{rel(notes)}: `node` is not {node.id!r}")
-            except (ValueError, yaml.YAMLError) as e:
-                problems.append(f"{rel(notes)}: {e}")
     # A nested prerequisite is a cycle already reported above.
     cycle = None if nested else find_cycle(leaf_needs(by_id))
     if cycle:

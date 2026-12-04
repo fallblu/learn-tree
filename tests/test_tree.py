@@ -100,6 +100,19 @@ class TreeTest(unittest.TestCase):
         self.write("a/two/node.md", leaf("a-two", 1))
         self.assertIn("children a-one and a-two share order 1", self.fails("check"))
 
+    def test_check_rejects_unknown_and_misplaced_keys(self):
+        self.write("a/node.md", branch("a", 1).replace("order: 1", "order: 1\nstatus: done"))
+        self.write("b/node.md", branch("b", 2).replace("order: 2", "order: 2\nprerequisite: [a]"))
+        self.write("b/one/node.md", leaf("b-one", 1).replace("    level: 0", "    lvl: 0", 1))
+        out = self.fails("check")
+        self.assertIn("`status` belongs on a leaf", out)
+        self.assertIn("tree/b/node.md: unknown key `prerequisite`", out)
+        self.assertIn("has unknown key `lvl`", out)
+
+    def test_check_validates_branch_notes(self):
+        self.write("a/notes.md", "---\nnode: b\nupdated: 2026-01-01\n---\n# a\n")
+        self.assertIn("tree/a/notes.md: `node` is not 'a'", self.fails("check"))
+
     def test_check_rejects_level_without_test_date(self):
         self.write("b/one/node.md", leaf("b-one", 1, "active", (2, 0, 0, 0)))
         self.assertIn("never tested", self.fails("check"))
