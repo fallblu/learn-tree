@@ -120,7 +120,9 @@ Close when the final assessment is passed, when the user says "save state",
    `python3 tools/tree.py mark <id> done`.
 4. Run `python3 tools/tree.py check` and fix anything it reports.
 5. Run the `scribe` agent once, giving it this leaf's id and the id of every
-   other leaf reviewed this session. Do not write `notes.md` yourself. Relay
+   other leaf reviewed this session. It rewrites those leaves' notes and their
+   parent branches'; when this session finished the last leaf of a branch,
+   give it that branch's parent id as well. Do not write `notes.md` yourself. Relay
    anything it reports as contradictory, too thin, or a level change the
    evidence does not support. If a log of yours was the cause, write a
    corrected follow-up log (never edit a closed one) and re-run it.
