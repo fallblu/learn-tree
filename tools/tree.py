@@ -7,6 +7,8 @@ Commands:
   show <id>              print one node's details and its ancestors
   due [--exclude id] [--limit n]
                          subskills due for spaced review, most overdue first
+  status [id]            dashboard: tree, totals, next session, reviews due,
+                         leaves whose notes.md is behind their session logs
   check                  validate the tree; exit 1 on problems
 """
 import argparse
@@ -157,8 +159,9 @@ def cmd_list(args, roots, by_id):
         print_tree(n)
 
 
-def cmd_next(args, roots, by_id):
-    leaves = [leaf for r in roots for leaf in r.leaves()]
+def cmd_next(args, roots, by_id, leaves=None):
+    if leaves is None:
+        leaves = [leaf for r in roots for leaf in r.leaves()]
     open_leaves = [n for n in leaves if n.status() != "done"]
     ready = [n for n in open_leaves if prereqs_met(n, by_id)]
     if not open_leaves:
@@ -221,6 +224,69 @@ def cmd_due(args, roots, by_id):
               f"{overdue}d overdue")
 
 
+def session_logs(node):
+    return sorted((node.dir / "sessions").glob("*.md"))
+
+
+def notes_stale(node):
+    """True if the leaf has a session log its notes.md does not cover."""
+    logs = session_logs(node)
+    if not logs:
+        return False
+    notes = node.dir / "notes.md"
+    if not notes.exists():
+        return True
+    try:
+        covered = {str(s) for s in parse(notes).meta.get("sessions") or []}
+    except (ValueError, yaml.YAMLError):
+        return True
+    return any(log.stem not in covered for log in logs)
+
+
+def cmd_status(args, roots, by_id):
+    tops = [find(by_id, args.id)] if args.id else roots
+    if not tops:
+        print("The tree is empty. Plan a topic with /study-plan.")
+        return
+    for n in tops:
+        print_tree(n)
+
+    leaves = [leaf for n in tops for leaf in n.leaves()]
+    counts = {s: sum(1 for n in leaves if n.status() == s) for s in STATUSES}
+    logs = sorted((log for n in leaves for log in session_logs(n)), key=lambda p: p.stem)
+    print(f"\nLeaves: {counts['done']} done, {counts['active']} active, "
+          f"{counts['planned']} planned ({len(leaves)} total)")
+    print(f"Sessions logged: {len(logs)}"
+          + (f", latest {logs[-1].stem[:10]} ({logs[-1].parent.parent.name})" if logs else ""))
+
+    print("\nNext up:")
+    cmd_next(args, roots, by_id, leaves)
+
+    print("\nDue for review:")
+    today = datetime.date.today()
+    rows = []
+    for node in leaves:
+        for s in node.subskills:
+            tested = as_date(s.get("last_tested"))
+            if tested:
+                overdue = (today - tested).days - REVIEW_DAYS.get(s.get("level", 0), 7)
+                if overdue >= 0:
+                    rows.append((overdue, node.id, s.get("name"), s.get("level", 0)))
+    rows.sort(key=lambda r: -r[0])
+    for overdue, node_id, name, level in rows[:10]:
+        print(f"  {overdue:>3}d overdue  level {level}  {name}  ({node_id})")
+    if len(rows) > 10:
+        print(f"  ... and {len(rows) - 10} more")
+    if not rows:
+        print("  nothing")
+
+    stale = [n.id for n in leaves if notes_stale(n)]
+    if stale:
+        print("\nNotes out of date (run the scribe on these):")
+        for node_id in stale:
+            print(f"  {node_id}")
+
+
 def cmd_check(args, roots, by_id, problems):
     for node in by_id.values():
         where = str(node.path.relative_to(ROOT))
@@ -266,6 +332,7 @@ def main():
     due = sub.add_parser("due")
     due.add_argument("--exclude")
     due.add_argument("--limit", type=int, default=5)
+    sub.add_parser("status").add_argument("id", nargs="?")
     sub.add_parser("check")
     args = ap.parse_args()
 
@@ -275,7 +342,8 @@ def main():
         return
     for p in problems:
         print("warning:", p, file=sys.stderr)
-    {"list": cmd_list, "next": cmd_next, "show": cmd_show, "due": cmd_due}[args.cmd](
+    {"list": cmd_list, "next": cmd_next, "show": cmd_show, "due": cmd_due,
+     "status": cmd_status}[args.cmd](
         args, roots, by_id)
 
 

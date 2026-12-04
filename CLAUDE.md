@@ -1,9 +1,9 @@
 # Study tree
 
 This repository is a personal record of everything studied, being studied, or
-planned, organized as one tree of topics under `tree/`. Two project skills work
-on it: `/study-plan` (lay out a curriculum) and `/study` (run one tutoring
-session and record the result).
+planned, organized as one tree of topics under `tree/`. Three project skills
+work on it: `/study-plan` (lay out a curriculum), `/study` (run one tutoring
+session and record the result) and `/study-status` (show progress).
 
 ## Two repositories
 
@@ -129,5 +129,6 @@ Strengths and misconceptions that show up in more than one child.
 
 ## tools/tree.py
 
-`list [id]`, `next`, `show <id>`, `due [--exclude id] [--limit n]`, `check`.
+`list [id]`, `next`, `show <id>`, `due [--exclude id] [--limit n]`,
+`status [id]`, `check`.
 Use it instead of reading the whole tree by hand.
