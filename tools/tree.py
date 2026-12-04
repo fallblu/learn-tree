@@ -3,7 +3,8 @@
 
 Read:
   list [id] [--depth n]  print the tree (or one subtree) with status and progress
-  next [id]              print the next leaf to learn, optionally within a subtree
+  next [id]              print the next leaf to learn, optionally within a subtree;
+                         with no id it rotates through the focus nodes if set
   show <id>              print one node's details and its ancestors
   due [--under id] [--exclude id] [--limit n]
                          subskills due for spaced review; slipped ones first
@@ -25,6 +26,7 @@ Write:
                          create today's log for a leaf and print its path; a
                          review log already open today is printed again
   close <id>             mark the leaf's open logs as closed
+  focus [id ...]         show the focus nodes, or set them; --clear removes them
 
 The tree is read from tree/ next to this script, or from $LEARN_TREE.
 """
@@ -41,6 +43,8 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 TREE = Path(os.environ["LEARN_TREE"]).resolve() if os.environ.get("LEARN_TREE") else ROOT / "tree"
 BASE = TREE.parent
+# Optional list of node ids that a bare `next` rotates through.
+FOCUS = TREE / "focus.yaml"
 # A dropped leaf is retired: kept with its logs, but out of `next`, `due`,
 # progress and every branch's status.
 STATUSES = ("planned", "active", "done", "dropped")
@@ -175,6 +179,19 @@ def load():
     for node in by_dir.values():
         node.children.sort(key=key)
     return roots, by_id, problems
+
+
+def load_focus():
+    """Return (ids, problem). No file means no focus."""
+    if not FOCUS.exists():
+        return [], None
+    try:
+        ids = yaml.safe_load(FOCUS.read_text(encoding="utf-8")) or []
+    except yaml.YAMLError as e:
+        return [], f"{rel(FOCUS)}: {e}"
+    if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+        return [], f"{rel(FOCUS)}: must be a list of node ids"
+    return ids, None
 
 
 def bar(frac, width=10):
@@ -346,10 +363,35 @@ def cmd_list(args, roots, by_id):
     print_trees(tops, args.depth)
 
 
-def cmd_next(args, roots, by_id, leaves=None):
-    if leaves is None:
-        tops = [find(by_id, args.id)] if args.id else roots
-        leaves = [leaf for r in tops for leaf in r.leaves()]
+def ready_leaf(leaves, by_id):
+    """The leaf to study next among `leaves`, or None. An active leaf comes
+    first: finish what is started before opening something new."""
+    ready = [n for n in leaves
+             if n.status() not in ("done", "dropped") and not unmet(n, by_id)]
+    return next((n for n in ready if n.status() == "active"), ready[0] if ready else None)
+
+
+def last_session(node):
+    """When a session was last started under a node; '' if never."""
+    metas = [log_meta(p) for leaf in node.leaves() for p in session_logs(leaf)]
+    return max((str(m.get("started") or m.get("date") or "") for m in metas
+                if m.get("kind") == "session"), default="")
+
+
+def cmd_next(args, roots, by_id):
+    focus = [by_id[i] for i in load_focus()[0] if i in by_id]
+    if focus and not args.id:
+        # Rotate: the focus node studied least recently, in list order when
+        # none has been studied.
+        picks = [(last_session(n), i, leaf) for i, n in enumerate(focus)
+                 if (leaf := ready_leaf(n.leaves(), by_id))]
+        if picks:
+            print(min(picks)[2].id)
+            return
+        print("Nothing is ready under the focus nodes; following tree order.",
+              file=sys.stderr)
+    tops = [find(by_id, args.id)] if args.id else roots
+    leaves = [leaf for r in tops for leaf in r.leaves()]
     open_leaves = [n for n in leaves if n.status() not in ("done", "dropped")]
     ready = [n for n in open_leaves if not unmet(n, by_id)]
     if not open_leaves:
@@ -364,9 +406,22 @@ def cmd_next(args, roots, by_id, leaves=None):
         for p in dict.fromkeys(unmet(first, by_id)):
             print(f"  needs {p} ({by_id[p].status()}, {by_id[p].progress():.0%})")
     else:
-        # Finish what is started before opening something new.
-        pick = next((n for n in ready if n.status() == "active"), ready[0])
-        print(pick.id)
+        print(ready_leaf(leaves, by_id).id)
+
+
+def cmd_focus(args, roots, by_id):
+    if args.clear:
+        FOCUS.unlink(missing_ok=True)
+    elif args.ids:
+        ids = list(dict.fromkeys(find(by_id, i).id for i in args.ids))
+        write_text(FOCUS, "# Nodes a bare `tools/tree.py next` rotates through, least recently\n"
+                          "# studied first. Set with `tools/tree.py focus <id>...`.\n"
+                          + "".join(f"- {i}\n" for i in ids))
+    ids = load_focus()[0]
+    if ids:
+        print("focus:", ", ".join(ids))
+    else:
+        print("No focus is set; `next` follows tree order.")
 
 
 def cmd_show(args, roots, by_id):
@@ -439,8 +494,9 @@ def cmd_status(args, roots, by_id):
     print(f"Logs: {len(logs) - reviews} sessions, {reviews} reviews"
           + (f", latest {logs[-1].stem[:10]} ({owner[logs[-1]].id})" if logs else ""))
 
-    print("\nNext up:")
-    cmd_next(args, roots, by_id, leaves)
+    focus = load_focus()[0]
+    print("\nNext up" + (f" (focus: {', '.join(focus)}):" if focus and not args.id else ":"))
+    cmd_next(args, roots, by_id)
 
     rows = due_rows(leaves, datetime.date.today())
     print(f"\nDue for review: {len(rows) or 'nothing'}")
@@ -482,6 +538,9 @@ def shared_orders(siblings, where):
 
 def collect_problems(roots, by_id, problems):
     problems = list(problems) + shared_orders(roots, "roots")
+    focus, bad = load_focus()
+    problems += [bad] if bad else [f"{rel(FOCUS)}: unknown node {i!r}"
+                                   for i in focus if i not in by_id]
     today = datetime.date.today()
     nested = False
     for node in by_id.values():
@@ -822,6 +881,9 @@ def main():
     p.add_argument("id")
     p.add_argument("--kind", choices=LOG_KINDS, default="session")
     sub.add_parser("close").add_argument("id")
+    p = sub.add_parser("focus")
+    p.add_argument("ids", nargs="*", metavar="id")
+    p.add_argument("--clear", action="store_true")
     args = ap.parse_args()
 
     # The hook fires on every write in the project; read the tree only for
@@ -836,7 +898,7 @@ def main():
         print("warning:", p, file=sys.stderr)
     {"list": cmd_list, "next": cmd_next, "show": cmd_show, "due": cmd_due,
      "status": cmd_status, "record": cmd_record, "mark": cmd_mark, "log": cmd_log,
-     "close": cmd_close}[args.cmd](args, roots, by_id)
+     "close": cmd_close, "focus": cmd_focus}[args.cmd](args, roots, by_id)
 
 
 if __name__ == "__main__":

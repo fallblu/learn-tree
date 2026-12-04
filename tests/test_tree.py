@@ -300,6 +300,20 @@ class TreeTest(unittest.TestCase):
         self.assertIn("  b-one\n  needs a (planned, 0%)", out)
         self.assertEqual(len(out.splitlines()), 3)
 
+    def test_next_rotates_through_focus_nodes(self):
+        self.assertIn("No focus", self.ok("focus"))
+        self.assertIn("focus: b, a", self.ok("focus", "b", "a"))
+        self.assertEqual(self.ok("next").strip(), "b-one")
+        self.assertEqual(self.ok("next", "a").strip(), "a-one")
+        self.ok("log", "b-one")
+        self.assertEqual(self.ok("next").strip(), "a-one")
+        self.assertIn("Next up (focus: b, a):\na-one", self.ok("status"))
+        self.ok("check")
+        self.write("focus.yaml", "- nowhere\n")
+        self.assertIn("unknown node 'nowhere'", self.fails("check"))
+        self.ok("focus", "--clear")
+        self.assertEqual(self.ok("next").strip(), "a-one")
+
     def test_next_prefers_active_leaf(self):
         self.write("b/one/node.md", leaf("b-one", 1, "active"))
         self.assertEqual(self.ok("next").strip(), "b-one")
