@@ -503,6 +503,8 @@ def collect_problems(roots, by_id, problems):
                 continue
             if meta.get("node") != node.id:
                 problems.append(f"{lwhere}: `node` is not {node.id!r}")
+            if LOG_NAME.match(log.stem) and str(meta.get("date")) != log.stem[:10]:
+                problems.append(f"{lwhere}: `date` does not match the file name")
             if meta.get("kind") not in LOG_KINDS:
                 problems.append(f"{lwhere}: kind must be one of {LOG_KINDS}")
             if meta.get("state") not in LOG_STATES:

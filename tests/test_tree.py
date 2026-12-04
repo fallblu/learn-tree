@@ -129,6 +129,11 @@ class TreeTest(unittest.TestCase):
         self.assertIn("log name must be", out)
         self.assertIn("frontmatter", out)
 
+    def test_check_rejects_log_date_that_differs_from_its_name(self):
+        self.write("b/one/sessions/2026-01-05.md",
+                   "---\nnode: b-one\ndate: 2026-01-06\nkind: session\nstate: closed\n---\n")
+        self.assertIn("`date` does not match the file name", self.fails("check"))
+
     def test_check_allows_slipped_done_leaf(self):
         self.write("b/one/node.md", leaf("b-one", 1, "done", (4, 4, 2, 4), ago(1)))
         self.ok("check")
