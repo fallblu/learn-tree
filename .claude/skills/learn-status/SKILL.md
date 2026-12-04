@@ -12,8 +12,8 @@ Read-only. Do not change any file under `tree/`.
    `$ARGUMENTS` as a node id; if that fails, run `python3 tools/tree.py list`
    and match it against titles, asking only if it is ambiguous.
 
-2. Run `python3 tools/tree.py status [id]` and
-   `git -C tree status --short | wc -l`.
+2. Run `python3 tools/tree.py status [id]`, adding `--depth 2` when the scope
+   is the whole tree, and `git -C tree status --short | wc -l`.
 
 3. Show the user the tree section of the output verbatim in a code block. The
    user does not see command output, so it must be in your reply. Drop the id
@@ -22,12 +22,19 @@ Read-only. Do not change any file under `tree/`.
 4. Below it, in a few short lines:
    - leaves done / active / planned, and sessions logged;
    - the next session, by title, and that `/learn` starts it;
-   - reviews due: how many, and the most overdue few by title. `/learn` works
-     these in automatically, so do not offer to quiz them here;
+   - reviews due: how many, and the most overdue few by title. `/learn` opens
+     with three of them; if more than about ten are due, point to
+     `/learn-review`. Do not quiz them here;
+   - slipped leaves: done leaves where a review dropped a subskill below
+     target. They stay done; `/learn-review` asks them first;
+   - open logs: sessions that ended without closing. `/learn` on that leaf
+     closes them;
    - leaves whose notes are out of date, if any, with an offer to run the
      scribe on them;
-   - if `tree/` has uncommitted changes, say how many files, since learning data
-     is only backed up once committed and pushed from inside `tree/`.
+   - if `tree/` has uncommitted changes, say how many files. Also run
+     `git -C tree status -sb` and say if commits are waiting to be pushed:
+     sessions commit locally and never push, so the backup is the user's
+     `git -C tree push`.
 
    Leave out any line that has nothing to report.
 

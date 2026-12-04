@@ -44,7 +44,8 @@ Split the subject top-down until every leaf is one session:
   as well, whether it is on an earlier sibling or on a node elsewhere in the
   tree, because that is what warns the user when they jump to a node out of
   order. Do not list a sibling merely because it comes first, and never let a
-  prerequisite point at a node that comes later in tree order.
+  prerequisite point at a node that comes later in tree order, or at one of
+  the node's own ancestors; `check` rejects both.
 - Material the user already knows well still gets a leaf; the tutor's diagnostic
   will place them quickly. Do not pre-fill levels above 0.
 
@@ -59,8 +60,10 @@ the user approves.
 For each node create `tree/<path>/node.md`:
 
 - Directory names are short kebab-case slugs of the title.
-- `id` is the slug path joined with hyphens (`cpp-core-language-classes`). It
-  must be unique across the whole tree and is never changed afterwards.
+- `id` is the slug path at the time of creation, joined with hyphens
+  (`cpp-core-language-classes`). It must be unique across the whole tree and
+  is never changed afterwards, even if the directory is later moved, so an
+  existing node's id may not match its path. Leave those alone.
 - Leaves: `status: planned`, every subskill `level: 0`, `last_tested: null`,
   and a two or three sentence scope in the body saying what is in and what is
   deliberately left to another node.
