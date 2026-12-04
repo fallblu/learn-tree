@@ -325,6 +325,18 @@ class TreeTest(unittest.TestCase):
         self.write("b/one/node.md", leaf("b-one", 1, "active"))
         self.assertEqual(self.ok("next").strip(), "b-one")
 
+    def test_ids_can_be_shortened_to_a_unique_ending_or_fragment(self):
+        self.write("a/three/node.md", leaf("a-three", 3))
+        result = self.run_tool("show", "three")
+        self.assertIn("path: tree/a/three/node.md", result.stdout)
+        self.assertIn("(three -> a-three)", result.stderr)
+        self.assertIn("path: tree/a/three/node.md", self.ok("show", "thr"))
+        out = self.fails("show", "one")
+        self.assertIn("matches 2 ids", out)
+        self.assertIn("  b-one", out)
+        self.assertIn("a-three #1", self.ok("record", "three", "1", "2"))
+        self.assertIn("no node with id", self.fails("show", "zzz"))
+
     def test_list_depth_limits_output(self):
         self.assertEqual(len(self.ok("list", "--depth", "0").splitlines()), 2)
         self.assertEqual(len(self.ok("list").splitlines()), 5)

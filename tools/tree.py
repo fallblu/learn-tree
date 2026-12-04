@@ -233,9 +233,20 @@ def next_interval(sub, new_level, tested):
 
 
 def find(by_id, node_id):
-    if node_id not in by_id:
+    """The node with this id. A unique ending of an id, or failing that a
+    unique fragment of one, is accepted in its place."""
+    if node_id in by_id:
+        return by_id[node_id]
+    matches = ([i for i in by_id if i.endswith("-" + node_id)]
+               or [i for i in by_id if node_id in i])
+    if len(matches) == 1:
+        print(f"({node_id} -> {matches[0]})", file=sys.stderr)
+        return by_id[matches[0]]
+    if not matches:
         sys.exit(f"no node with id {node_id!r}; run `tools/tree.py list`")
-    return by_id[node_id]
+    sys.exit(f"{node_id!r} matches {len(matches)} ids:\n"
+             + "\n".join(f"  {i}" for i in sorted(matches)[:15])
+             + ("\n  ..." if len(matches) > 15 else ""))
 
 
 def find_leaf(by_id, node_id):
