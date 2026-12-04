@@ -43,9 +43,12 @@ Split the subject top-down until every leaf is one session:
   default path through the tree. Record a real dependency in `prerequisites`
   as well, whether it is on an earlier sibling or on a node elsewhere in the
   tree, because that is what warns the user when they jump to a node out of
-  order. Do not list a sibling merely because it comes first, and never let a
-  prerequisite point at a node that comes later in tree order, or at one of
-  the node's own ancestors; `check` rejects both.
+  order. Do not list a sibling merely because it comes first. Order the tree
+  so that prerequisites come earlier wherever that is possible. Where two
+  branches need each other, a prerequisite may point at a later node, and
+  `next` skips the leaf until that node is done. A prerequisite may not be
+  the node itself, an ancestor or a descendant, and prerequisites may not
+  form a cycle; `check` rejects those.
 - Material the user already knows well still gets a leaf; the tutor's diagnostic
   will place them quickly. Do not pre-fill levels above 0.
 

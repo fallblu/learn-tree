@@ -76,13 +76,22 @@ class TreeTest(unittest.TestCase):
     def test_check_passes_on_valid_tree(self):
         self.assertIn("OK: 5 nodes", self.ok("check"))
 
-    def test_check_rejects_prerequisite_that_comes_later(self):
+    def test_check_allows_prerequisite_that_comes_later(self):
+        self.write("a/one/node.md", leaf("a-one", 1, prereqs=["b-one"]))
+        self.ok("check")
+        self.assertEqual(self.ok("next").strip(), "b-one")
+
+    def test_check_rejects_prerequisite_cycle(self):
         self.write("a/one/node.md", leaf("a-one", 1, prereqs=["a-two"]))
-        self.assertIn("does not come earlier", self.fails("check"))
+        self.assertIn("form a cycle: a-one -> a-two -> a-one", self.fails("check"))
+        self.write("a/one/node.md", leaf("a-one", 1))
+        self.write("b/node.md", branch("b", 2).replace("order: 2", "order: 2\nprerequisites: [a-two]"))
+        self.write("a/two/node.md", leaf("a-two", 2, prereqs=["b-one"]))
+        self.assertIn("form a cycle", self.fails("check"))
 
     def test_check_rejects_prerequisite_on_own_ancestor(self):
         self.write("a/one/node.md", leaf("a-one", 1, prereqs=["a"]))
-        self.assertIn("does not come earlier", self.fails("check"))
+        self.assertIn("one of its ancestors", self.fails("check"))
 
     def test_check_rejects_level_without_test_date(self):
         self.write("b/one/node.md", leaf("b-one", 1, "active", (2, 0, 0, 0)))

@@ -56,7 +56,10 @@ subskills:                      # 4-10 per leaf
 - Branches store no status, levels or progress; `tools/tree.py` derives them
   from the leaves.
 - A prerequisite on a branch applies to every leaf under it. A prerequisite
-  must come earlier in tree order than the node that names it.
+  normally comes earlier in tree order than the node that names it; it may
+  come later when two branches need each other, and `next` then skips the
+  leaf until the prerequisite is done. Prerequisites may not form a cycle,
+  and a node may not name itself, an ancestor or a descendant.
 - `level`, `last_tested` and `status` are written with `tools/tree.py record`
   and `mark`, never by hand.
 - A done leaf stays done if a later review drops a subskill below target. It

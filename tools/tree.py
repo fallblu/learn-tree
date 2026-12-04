@@ -233,11 +233,34 @@ def print_trees(tops, max_depth):
               f"{node.status():<8} {node.id}")
 
 
-def tree_order(roots):
-    """Position of every node's first and last leaf in the default path."""
-    index = {leaf.id: i for i, leaf in enumerate(l for r in roots for l in r.leaves())}
-    # Nodes outside the tree proper (reported separately) have no position.
-    return (lambda n: index.get(n.leaves()[0].id)), (lambda n: index.get(n.leaves()[-1].id))
+def leaf_needs(by_id):
+    """Leaf id -> ids of the leaves its own and inherited prerequisites cover."""
+    return {node.id: {leaf.id for n in node.ancestors() + [node] for p in n.prereqs
+                      if p in by_id for leaf in by_id[p].leaves()}
+            for node in by_id.values() if node.is_leaf}
+
+
+def find_cycle(needs):
+    """One cycle among leaf prerequisites as a list of ids, or None."""
+    state = {}
+    for start in needs:
+        if start in state:
+            continue
+        state[start], path = "open", [start]
+        stack = [iter(sorted(needs[start]))]
+        while stack:
+            for nxt in stack[-1]:
+                if state.get(nxt) == "open":
+                    return path[path.index(nxt):] + [nxt]
+                if nxt not in state:
+                    state[nxt] = "open"
+                    path.append(nxt)
+                    stack.append(iter(sorted(needs.get(nxt, ()))))
+                    break
+            else:
+                state[path.pop()] = "closed"
+                stack.pop()
+    return None
 
 
 def prereqs_met(node, by_id):
@@ -388,7 +411,7 @@ def cmd_status(args, roots, by_id):
 def collect_problems(roots, by_id, problems):
     problems = list(problems)
     today = datetime.date.today()
-    first, last = tree_order(roots)
+    nested = False
     for node in by_id.values():
         where = str(rel(node.path))
         if not ID.match(str(node.id)):
@@ -399,9 +422,11 @@ def collect_problems(roots, by_id, problems):
         for p in node.prereqs:
             if p not in by_id:
                 problems.append(f"{where}: unknown prerequisite {p!r}")
-            elif None not in (a := last(by_id[p]), b := first(node)) and a >= b:
-                problems.append(f"{where}: prerequisite {p!r} does not come earlier "
-                                "in tree order")
+            elif (by_id[p] is node or by_id[p] in node.ancestors()
+                  or node in by_id[p].ancestors()):
+                nested = True
+                problems.append(f"{where}: prerequisite {p!r} is the node itself, "
+                                "one of its ancestors or one of its descendants")
         logs = session_logs(node)
         if not node.is_leaf:
             if node.subskills:
@@ -453,6 +478,10 @@ def collect_problems(roots, by_id, problems):
                     problems.append(f"{rel(notes)}: `node` is not {node.id!r}")
             except (ValueError, yaml.YAMLError) as e:
                 problems.append(f"{rel(notes)}: {e}")
+    # A nested prerequisite is a cycle already reported above.
+    cycle = None if nested else find_cycle(leaf_needs(by_id))
+    if cycle:
+        problems.append("prerequisites form a cycle: " + " -> ".join(cycle))
     return problems
 
 
