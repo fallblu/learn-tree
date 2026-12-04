@@ -128,6 +128,12 @@ def as_date(value):
     return None
 
 
+def log_key(path):
+    """Sort key putting 2026-12-04 before 2026-12-04-2 before 2026-12-04-10."""
+    date, n = path.stem[:10], path.stem[11:]
+    return (date, int(n) if n.isdigit() else 1)
+
+
 def print_tree(node, depth=0):
     label = "  " * depth + node.title
     print(f"{label:<44} [{bar(node.progress())}] {node.progress():>4.0%}  "
@@ -189,7 +195,7 @@ def cmd_show(args, roots, by_id):
         for s in node.subskills:
             print(f"  [{bar(s.get('level', 0) / 5)}] {s.get('level', 0)}/5  "
                   f"{s.get('name')}  (last tested: {s.get('last_tested') or 'never'})")
-        logs = sorted((node.dir / "sessions").glob("*.md"))
+        logs = sorted((node.dir / "sessions").glob("*.md"), key=log_key)
         print("sessions:", len(logs))
         if logs:
             print("latest session:", logs[-1].relative_to(ROOT))
@@ -225,7 +231,7 @@ def cmd_due(args, roots, by_id):
 
 
 def session_logs(node):
-    return sorted((node.dir / "sessions").glob("*.md"))
+    return sorted((node.dir / "sessions").glob("*.md"), key=log_key)
 
 
 def notes_stale(node):
