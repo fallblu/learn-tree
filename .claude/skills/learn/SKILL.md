@@ -15,8 +15,12 @@ repository instead of changing directory.
 
 ## 1. Pick the node
 
-- No argument: `python3 tools/tree.py next`.
-- Argument `$ARGUMENTS`: treat it as an id; if that fails, run
+- No argument: `python3 tools/tree.py next`. With a focus list set
+  (`python3 tools/tree.py focus`), this rotates through the focus nodes,
+  least recently studied first; otherwise it follows tree order.
+- Argument `$ARGUMENTS`: treat it as an id. The tool accepts a unique ending
+  or fragment of an id (`classes` for `cpp-core-language-...-classes`) and
+  lists the candidates when it is not unique. If nothing matches, run
   `python3 tools/tree.py list` and match it against titles. Ask if ambiguous.
 - If the match is a branch, use `python3 tools/tree.py next <branch id>`.
 - If `next` prints a leaf id, that is the node. If it says no leaf has its
@@ -34,12 +38,16 @@ let the user decide whether to continue or switch.
 - If `show` reports an OPEN log, an earlier session ended without closing.
   Read that log, append a `## Next time` section saying where it broke off,
   and run `python3 tools/tree.py close <id>` before going on.
-- The leaf's `node.md`.
+- The leaf's `node.md`. `show` has already printed its subskills with their
+  levels, dates and unaided checks so far, and the scope of every ancestor;
+  a root's scope may name a shared project and the command that checks
+  exercise files.
 - The leaf's `notes.md` if it exists: "Where things stand", "To re-test" and
   every open misconception, including any "Scribe correction", which the user
   has not heard yet. If there are no notes, read the latest log instead.
-- `python3 tools/tree.py due --exclude <id> --limit 3` for review items from
-  other leaves.
+- `python3 tools/tree.py due --exclude <id> --prefer <root id> --limit 3` for
+  review items from other leaves. Slipped subskills come first, then those
+  under the same root as this leaf, then the rest of the tree.
 
 Then start the log: `python3 tools/tree.py log <id>` creates it and prints its
 path.
@@ -56,20 +64,30 @@ Progress is written when it happens, never saved up for the end, so that a
 session that ends abruptly loses nothing.
 
 - **Levels.** Each time a subskill is tested, on this leaf or another, run
-  `python3 tools/tree.py record <leaf id> <subskill number> [new level]`.
-  Omit the level when it held. This sets `last_tested`, and moves a planned
-  leaf to active. Never edit `level`, `last_tested` or `status` by hand.
+  `python3 tools/tree.py record <leaf id> <subskill number> [new level]
+  [--unaided]`. Omit the level when it held. Add `--unaided` when the answer
+  was right with no hint and no narrowing question; leave it off when the
+  check failed or needed help. The tool counts unaided checks in a row and
+  refuses level 4 or above without two; when it refuses, record 3 with
+  `--unaided` and raise the level on the next unaided check. `record` also
+  sets `last_tested` and the next review date, and moves a planned leaf to
+  active. Its output shows the date it replaced; if you recorded the wrong
+  subskill, put that date back with `--date`. Never edit `level`,
+  `last_tested`, `interval`, `unaided` or `status` by hand.
 - **This leaf's log.** After each stretch of work on one subskill, and after
   the opening re-tests and the diagnostic, append to `## Covered` in the log.
   This is the only record of the session the scribe will see, so be specific.
   For each exchange that mattered: the question or exercise (with any code,
   verbatim), the user's answer in their own words including wrong attempts,
   whether they got there unaided, with a hint, or had to be told, and the
-  correct resolution. Note any level change with the evidence for it.
+  correct resolution. Note any level change with the evidence for it. When
+  the answer is a file in `work/` (a proof, a program), name the file and
+  quote the passages the judgment rests on.
 - **Reviews of other leaves.** A review belongs to the leaf it tested. For
   each one, run `python3 tools/tree.py log <other id> --kind review`, append
   the question, the answer and the result under `## Covered`, and close it
-  with `python3 tools/tree.py close <other id>`.
+  with `python3 tools/tree.py close <other id>`. If the leaf has a review log
+  open from earlier today, `log` prints that one again; append to it.
 
 ## 5. Close the session
 
@@ -98,7 +116,7 @@ Close when the final assessment is passed, when the user says "save state",
 
    Leave out "Misconceptions" or "Tutor errors" when there were none.
 2. `python3 tools/tree.py close <id>`.
-3. If the final assessment was passed this session,
+3. If the final assessment was passed this session, or its last part was,
    `python3 tools/tree.py mark <id> done`.
 4. Run `python3 tools/tree.py check` and fix anything it reports.
 5. Run the `scribe` agent once, giving it this leaf's id and the id of every
