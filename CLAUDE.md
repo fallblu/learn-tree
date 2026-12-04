@@ -1,16 +1,21 @@
 # Learn tree
 
 This repository is a personal record of everything learned, being learned, or
-planned, organized as one tree of topics under `tree/`. Three project skills
+planned, organized as one tree of topics under `tree/`. Four project skills
 work on it: `/learn-plan` (lay out a curriculum), `/learn` (run one tutoring
-session and record the result) and `/learn-status` (show progress).
+session and record the result), `/learn-review` (re-test what is due) and
+`/learn-status` (show progress). The teaching method itself is the `tutor`
+skill, which `/learn` and `/learn-review` invoke.
 
 ## Two repositories
 
 This repository holds the tooling and is public. `tree/` is ignored here and is
 its own git repository with a private remote, because it holds personal
-progress and session logs. Commit learning data from inside `tree/`; never add
-anything under `tree/` to this repository.
+progress and session logs. Commit learning data with `git -C tree ...`; never
+add anything under `tree/` to this repository. `/learn` and `/learn-review`
+make one local commit in `tree/` when they close and never push.
+
+Run commands from the repository root; do not `cd` into `tree/`.
 
 ## Layout
 
@@ -22,7 +27,9 @@ and a leaf is scoped to one tutoring session's worth of material.
 tree/cpp/node.md                                   branch
 tree/cpp/core-language/node.md                     branch
 tree/cpp/core-language/classes/node.md             leaf
-tree/cpp/core-language/classes/sessions/2026-12-04.md
+tree/cpp/core-language/classes/sessions/2026-12-04.md   log
+tree/cpp/core-language/classes/work/                    exercise files
+tree/cpp/core-language/classes/notes.md                 written by the scribe
 ```
 
 ## node.md
@@ -40,7 +47,7 @@ status: planned                 # planned | active | done
 target_level: 4                 # 4 by default, 5 for full mastery
 subskills:                      # 4-10 per leaf
   - name: Constructors and member initialization
-    level: 0                    # 0-5, the socratic-tutor scale
+    level: 0                    # 0-5, defined in the tutor skill
     last_tested: null           # YYYY-MM-DD of the last time it was actually tested
 ---
 ```
@@ -48,12 +55,41 @@ subskills:                      # 4-10 per leaf
 - Refer to nodes by `id`, never by path, so directories can be moved freely.
 - Branches store no status, levels or progress; `tools/tree.py` derives them
   from the leaves.
-- A prerequisite on a branch applies to every leaf under it.
+- A prerequisite on a branch applies to every leaf under it. A prerequisite
+  must come earlier in tree order than the node that names it.
+- `level`, `last_tested` and `status` are written with `tools/tree.py record`
+  and `mark`, never by hand.
+- A done leaf stays done if a later review drops a subskill below target. It
+  has **slipped**: `due` lists it first and `status` reports it.
 
 ## Session logs
 
-`sessions/YYYY-MM-DD.md` inside a leaf (add `-2`, `-3` for more on one day).
-Append-only: never edit an old log. Format is defined in the `/learn` skill.
+`sessions/YYYY-MM-DD.md` inside a leaf (`-2`, `-3` for more on one day),
+created by `tools/tree.py log <id>`, which picks the name and writes this
+frontmatter:
+
+```yaml
+---
+node: cpp-core-language-classes
+date: 2026-12-04
+kind: session      # session | review
+state: open        # open | closed
+---
+```
+
+- A `session` log records a tutoring session on the leaf. A `review` log
+  records a re-test of the leaf made from somewhere else: the opening of a
+  session on another leaf, or `/learn-review`. Evidence about a leaf always
+  lives in that leaf's own `sessions/`.
+- A log is appended to while it is `open`, as the session goes, and closed
+  with `tools/tree.py close <id>`. A closed log is never edited; correct it
+  with a new log.
+- The body's sections are defined in the `/learn` skill.
+
+## work/
+
+Exercise files the learner wrote during sessions on a leaf. Source only; build
+output goes to a temporary directory.
 
 ## notes.md
 
@@ -125,10 +161,16 @@ Strengths and misconceptions that show up in more than one child.
   writing to disk.
 - Set `last_tested` only for subskills that were actually questioned that day.
 - After any write under `tree/`, run `python3 tools/tree.py check` and fix what
-  it reports.
+  it reports. A hook in `.claude/settings.json` also runs it after every
+  write there and reports problems back.
 
 ## tools/tree.py
 
-`list [id]`, `next`, `show <id>`, `due [--exclude id] [--limit n]`,
-`status [id]`, `check`.
-Use it instead of reading the whole tree by hand.
+Read: `list [id] [--depth n]`, `next [id]`, `show <id>`,
+`due [--under id] [--exclude id] [--limit n]`, `status [id] [--depth n]`,
+`check`.
+Write: `record <id> <n> [level]`, `mark <id> <status>`,
+`log <id> [--kind session|review]`, `close <id>`.
+Use it instead of reading or editing the tree by hand. Only subskills at level
+3 or above, or in done leaves, come up for review. Tests:
+`python3 -m unittest discover tests`.
