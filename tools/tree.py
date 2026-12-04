@@ -644,6 +644,10 @@ def collect_problems(roots, by_id, problems):
                 problems.append(f"{lwhere}: kind must be one of {LOG_KINDS}")
             if meta.get("state") not in LOG_STATES:
                 problems.append(f"{lwhere}: state must be one of {LOG_STATES}")
+            if len(meta.get("subskills") or []) > len(node.subskills):
+                problems.append(f"{where}: has {len(node.subskills)} subskills but "
+                                f"{log.name} recorded {len(meta['subskills'])}; a leaf with "
+                                "logs keeps its subskills in place and adds new ones at the end")
     # A nested prerequisite is a cycle already reported above.
     cycle = None if nested else find_cycle(leaf_needs(by_id))
     if cycle:
@@ -838,8 +842,13 @@ def cmd_log(args, roots, by_id):
         heading = f"# {node.title}: session {count + 1}, {today}"
     else:
         heading = f"# {node.title}: review, {today}"
+    # The subskills as they stand, so that a number in this log still means
+    # the same subskill after the leaf has been edited.
+    names = yaml.safe_dump({"subskills": [s.get("name") for s in node.subskills]},
+                           allow_unicode=True, width=10 ** 6, default_flow_style=False)
     write_text(path, f"---\nnode: {node.id}\ndate: {today}\nkind: {args.kind}\n"
-                     f"state: open\nstarted: \"{clock()}\"\n---\n{heading}\n\n## Covered\n")
+                     f"state: open\nstarted: \"{clock()}\"\n{names}---\n{heading}\n\n"
+                     "## Covered\n")
     print(rel(path))
 
 

@@ -362,7 +362,8 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(self.ok("close", "a-one").count("closed:"), 2)
         closed = self.read(f"a/one/sessions/{TODAY}.md")
         self.assertIn("state: closed", closed)
-        self.assertRegex(closed, r'started: "\d{4}-\d\d-\d\d \d\d:\d\d"\nended: "\d{4}-')
+        self.assertRegex(closed, r'\nstarted: "\d{4}-\d\d-\d\d \d\d:\d\d"\n')
+        self.assertRegex(closed, r'\nended: "\d{4}-\d\d-\d\d \d\d:\d\d"\n---\n')
         self.assertIn("session 2,", self.read_new_log())
         self.ok("check")
 
@@ -376,6 +377,19 @@ class TreeTest(unittest.TestCase):
         self.assertIn("left open earlier", result.stderr)
         self.assertIn("state: closed", self.read("b/one/sessions/2026-01-05.md"))
         self.ok("check")
+
+    def test_log_records_subskills_and_check_rejects_removing_one(self):
+        path = self.tree.parent / self.ok("log", "a-one").strip()
+        self.assertIn('subskills:\n- \'Skill 1: explain it\'\n', path.read_text())
+        self.ok("check")
+        text = self.read("a/one/node.md")
+        extra = '  - name: "Skill 5: explain it"\n    level: 0\n    last_tested: null\n---'
+        self.write("a/one/node.md", text.replace("---\n\nScope", extra + "\n\nScope"))
+        self.ok("check")
+        self.write("a/two/node.md", leaf("a-two", 2, levels=(0, 0, 0, 0, 0)))
+        self.ok("log", "a-two")
+        self.write("a/two/node.md", leaf("a-two", 2))
+        self.assertIn("keeps its subskills in place", self.fails("check"))
 
     def read_new_log(self):
         return (self.tree.parent / self.ok("log", "a-one").strip()).read_text()
