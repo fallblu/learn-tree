@@ -163,6 +163,7 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(text.count(f"last_tested: {TODAY}"), 1)
         self.assertIn('  - name: "Skill 2: explain it"\n    level: 3', text)
         self.assertTrue(text.endswith("---\n\nScope.\n"))
+        self.assertEqual([p.name for p in (self.tree / "a/one").iterdir()], ["node.md"])
         self.ok("check")
 
     def test_record_without_level_only_updates_date(self):

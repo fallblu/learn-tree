@@ -578,6 +578,13 @@ def set_key(lines, start, end, indent, key, value):
     return 1
 
 
+def write_text(path, text):
+    """Replace a file in one step, so an interrupted write cannot truncate it."""
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def write_checked(path, lines):
     text = "\n".join(lines)
     m = FRONTMATTER.match(text)
@@ -587,7 +594,7 @@ def write_checked(path, lines):
         ok = False
     if not ok:
         sys.exit(f"{rel(path)}: refusing to write, the result would not parse")
-    path.write_text(text, encoding="utf-8")
+    write_text(path, text)
 
 
 def cmd_record(args, roots, by_id):
@@ -671,8 +678,8 @@ def cmd_log(args, roots, by_id):
         heading = f"# {node.title}: session {count + 1}, {today}"
     else:
         heading = f"# {node.title}: review, {today}"
-    path.write_text(f"---\nnode: {node.id}\ndate: {today}\nkind: {args.kind}\n"
-                    f"state: open\n---\n{heading}\n\n## Covered\n", encoding="utf-8")
+    write_text(path, f"---\nnode: {node.id}\ndate: {today}\nkind: {args.kind}\n"
+                     f"state: open\n---\n{heading}\n\n## Covered\n")
     print(rel(path))
 
 
