@@ -69,13 +69,20 @@ file alone.
 
 ## Step 2: audit the level changes
 
-For each level change recorded in a log you have not covered before, compare
-the evidence the log gives with what the tutor's "Levels" table requires for
-the new level. A raise is unsupported if, for example, level 4 rests on a
-single check, on a check that came straight after the answer was given, or on
-an answer that needed a hint. Do not change anything: list each unsupported
-raise under "Disagreements" in the notes and in your report, with the level the
-evidence does support. Put the subskill under "To re-test".
+The notes are rebuilt from nothing, so the audit is too. For every level
+change recorded in every closed log of the leaf, compare the evidence the log
+gives with what the tutor's "Levels" table requires for the new level. A raise
+is unsupported if, for example, level 4 rests on a single check, on a check
+that came straight after the answer was given, on an answer that needed a
+hint, or on two checks from the same angle. Do not change anything: list each
+unsupported raise under "Disagreements" in the notes, with the level the
+evidence does support, and put the subskill under "To re-test".
+
+An unsupported raise stays listed on every later run until a later log
+settles it: the subskill was checked again and the evidence now supports the
+level, or the level was lowered. Then drop it from "Disagreements" and say in
+"Session history" which log settled it. In your report, separate what is new
+this run from what was carried over.
 
 ## Step 3: ancestor notes.md
 
