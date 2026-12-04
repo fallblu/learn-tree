@@ -93,6 +93,13 @@ class TreeTest(unittest.TestCase):
         self.write("a/one/node.md", leaf("a-one", 1, prereqs=["a"]))
         self.assertIn("one of its ancestors", self.fails("check"))
 
+    def test_check_rejects_shared_order_among_siblings_and_roots(self):
+        self.write("b/node.md", branch("b", 1))
+        self.assertIn("roots a and b share order 1", self.fails("check"))
+        self.write("b/node.md", branch("b", 2))
+        self.write("a/two/node.md", leaf("a-two", 1))
+        self.assertIn("children a-one and a-two share order 1", self.fails("check"))
+
     def test_check_rejects_level_without_test_date(self):
         self.write("b/one/node.md", leaf("b-one", 1, "active", (2, 0, 0, 0)))
         self.assertIn("never tested", self.fails("check"))

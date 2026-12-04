@@ -422,17 +422,24 @@ def cmd_status(args, roots, by_id):
 
 # --- validation -------------------------------------------------------------
 
+def shared_orders(siblings, where):
+    seen, out = {}, []
+    for n in siblings:
+        if n.order in seen:
+            out.append(f"{where} {seen[n.order].id} and {n.id} share order {n.order}")
+        seen.setdefault(n.order, n)
+    return out
+
+
 def collect_problems(roots, by_id, problems):
-    problems = list(problems)
+    problems = list(problems) + shared_orders(roots, "roots")
     today = datetime.date.today()
     nested = False
     for node in by_id.values():
         where = str(rel(node.path))
         if not ID.match(str(node.id)):
             problems.append(f"{where}: id {node.id!r} is not kebab-case")
-        orders = [c.order for c in node.children]
-        if len(orders) != len(set(orders)):
-            problems.append(f"{where}: children share an `order` value")
+        problems += shared_orders(node.children, f"{where}: children")
         for p in node.prereqs:
             if p not in by_id:
                 problems.append(f"{where}: unknown prerequisite {p!r}")
