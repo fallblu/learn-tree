@@ -109,6 +109,14 @@ class TreeTest(unittest.TestCase):
         self.assertIn("tree/b/node.md: unknown key `prerequisite`", out)
         self.assertIn("has unknown key `lvl`", out)
 
+    def test_check_rejects_missing_title_order_and_repeated_subskill(self):
+        self.write("a/node.md", "---\nid: a\n---\n\nSummary.\n")
+        self.write("b/one/node.md", leaf("b-one", 1).replace("Skill 2", "Skill 1"))
+        out = self.fails("check")
+        self.assertIn("tree/a/node.md: missing title", out)
+        self.assertIn("tree/a/node.md: `order` must be a whole number", out)
+        self.assertIn("two subskills are named 'Skill 1: explain it'", out)
+
     def test_check_validates_branch_notes(self):
         self.write("a/notes.md", "---\nnode: b\nupdated: 2026-01-01\n---\n# a\n")
         self.assertIn("tree/a/notes.md: `node` is not 'a'", self.fails("check"))

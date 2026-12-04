@@ -443,6 +443,10 @@ def collect_problems(roots, by_id, problems):
         if not ID.match(str(node.id)):
             problems.append(f"{where}: id {node.id!r} is not kebab-case")
         problems += shared_orders(node.children, f"{where}: children")
+        if not isinstance(node.meta.get("title"), str) or not node.meta["title"].strip():
+            problems.append(f"{where}: missing title")
+        if isinstance(node.meta.get("order"), bool) or not isinstance(node.meta.get("order"), int):
+            problems.append(f"{where}: `order` must be a whole number")
         for p in node.prereqs:
             if p not in by_id:
                 problems.append(f"{where}: unknown prerequisite {p!r}")
@@ -475,6 +479,9 @@ def collect_problems(roots, by_id, problems):
             problems.append(f"{where}: target_level must be 4 or 5")
         if not 4 <= len(node.subskills) <= 10:
             problems.append(f"{where}: leaf has {len(node.subskills)} subskills (want 4-10)")
+        names = [s.get("name") for s in node.subskills if isinstance(s, dict)]
+        for name in {n for n in names if n and names.count(n) > 1}:
+            problems.append(f"{where}: two subskills are named {name!r}")
         for s in node.subskills:
             if not isinstance(s, dict) or not s.get("name"):
                 problems.append(f"{where}: subskill without a name")
