@@ -386,12 +386,13 @@ def cmd_status(args, roots, by_id):
 
     leaves = [leaf for n in tops for leaf in n.leaves()]
     counts = {s: sum(1 for n in leaves if n.status() == s) for s in STATUSES}
-    logs = sorted((log for n in leaves for log in session_logs(n)), key=log_key)
+    owner = {log: n for n in leaves for log in session_logs(n)}
+    logs = sorted(owner, key=log_key)
     reviews = sum(1 for p in logs if log_meta(p).get("kind") == "review")
     print(f"\nLeaves: {counts['done']} done, {counts['active']} active, "
           f"{counts['planned']} planned ({len(leaves)} total)")
     print(f"Logs: {len(logs) - reviews} sessions, {reviews} reviews"
-          + (f", latest {logs[-1].stem[:10]} ({logs[-1].parent.parent.name})" if logs else ""))
+          + (f", latest {logs[-1].stem[:10]} ({owner[logs[-1]].id})" if logs else ""))
 
     print("\nNext up:")
     cmd_next(args, roots, by_id, leaves)

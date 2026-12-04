@@ -267,6 +267,7 @@ class TreeTest(unittest.TestCase):
         self.assertIn(f"latest log: {review}", out)
         self.assertEqual(out.count("OPEN log"), 2)
         self.assertIn("Open logs", self.ok("status"))
+        self.assertIn(f"latest {TODAY} (a-one)", self.ok("status"))
         self.assertEqual(self.ok("close", "a-one").count("closed:"), 2)
         self.assertIn("state: closed", self.read(f"a/one/sessions/{TODAY}.md"))
         self.assertIn("session 2,", self.read_new_log())
