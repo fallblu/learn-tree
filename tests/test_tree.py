@@ -172,6 +172,15 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(text.count("level: 3"), 4)
         self.assertEqual(text.count(f"last_tested: {TODAY}"), 1)
 
+    def test_record_shows_previous_date_and_accepts_one(self):
+        self.write("a/one/node.md", leaf("a-one", 1, "active", (3, 3, 3, 3), ago(9)))
+        self.assertIn(f"(was {ago(9)})", self.ok("record", "a-one", "1"))
+        self.assertIn(f"last tested {ago(9)} (was {TODAY})",
+                      self.ok("record", "a-one", "1", "--date", ago(9)))
+        self.assertEqual(self.read("a/one/node.md").count(f"last_tested: {ago(9)}"), 4)
+        self.fails("record", "a-one", "1", "--date", ago(-1))
+        self.fails("record", "a-one", "1", "--date", "yesterday")
+
     def test_record_inserts_missing_keys(self):
         text = leaf("a-one", 1).replace("    level: 0\n    last_tested: null\n", "", 1)
         self.write("a/one/node.md", text)

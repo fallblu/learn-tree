@@ -13,9 +13,11 @@ Read:
   check                  validate the tree; exit 1 on problems
 
 Write:
-  record <id> <n> [level]
+  record <id> <n> [level] [--date YYYY-MM-DD]
                          subskill number n of a leaf was tested today; with a
-                         level, set it. A planned leaf becomes active.
+                         level, set it. A planned leaf becomes active. The
+                         output shows the date it replaces; --date puts one
+                         back or records a test made on another day.
   mark <id> <status>     set a leaf's status (planned | active | done)
   log <id> [--kind session|review]
                          create today's log for a leaf and print its path
@@ -598,6 +600,11 @@ def cmd_record(args, roots, by_id):
     old = sub.get("level", 0)
     new = old if args.level is None else args.level
     today = datetime.date.today().isoformat()
+    if args.date:
+        if not as_date(args.date) or as_date(args.date) > datetime.date.today():
+            sys.exit("--date must be YYYY-MM-DD and not in the future")
+        today = args.date
+    before = sub.get("last_tested") or "never"
 
     lines, end = frontmatter_lines(node.path)
     starts = [i for i in range(1, end) if re.match(r"^\s*- name:", lines[i])]
@@ -620,7 +627,8 @@ def cmd_record(args, roots, by_id):
     write_checked(node.path, lines)
 
     change = f"{old} -> {new}" if new != old else f"held at {old}"
-    print(f"{node.id} #{args.n} {sub.get('name')!r}: {change}, last tested {today}")
+    print(f"{node.id} #{args.n} {sub.get('name')!r}: {change}, last tested {today} "
+          f"(was {before})")
     if activated:
         print("status: planned -> active")
     if node.status() == "done" and new < node.target:
@@ -702,6 +710,7 @@ def main():
     p.add_argument("id")
     p.add_argument("n", type=int)
     p.add_argument("level", type=int, nargs="?")
+    p.add_argument("--date", help="the day it was tested, if not today")
     p = sub.add_parser("mark")
     p.add_argument("id")
     p.add_argument("status", choices=STATUSES)
