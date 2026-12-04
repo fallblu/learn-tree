@@ -505,14 +505,17 @@ def cmd_check(args, roots, by_id, problems):
     print(f"OK: {len(by_id)} nodes")
 
 
-def cmd_hook(args, roots, by_id, problems):
-    """PostToolUse hook: validate the tree after a write under it."""
+def hook_target():
+    """True if the hook's input names a file under the tree."""
     try:
         target = json.load(sys.stdin).get("tool_input", {}).get("file_path", "")
-    except ValueError:
-        return
-    if not target or not Path(target).resolve().is_relative_to(TREE.resolve()):
-        return
+    except (ValueError, AttributeError):
+        return False
+    return bool(target) and Path(target).resolve().is_relative_to(TREE.resolve())
+
+
+def cmd_hook(args, roots, by_id, problems):
+    """PostToolUse hook: validate the tree after a write under it."""
     problems = collect_problems(roots, by_id, problems)
     if problems:
         print("tools/tree.py check found problems after this write:", file=sys.stderr)
@@ -677,6 +680,10 @@ def main():
     sub.add_parser("close").add_argument("id")
     args = ap.parse_args()
 
+    # The hook fires on every write in the project; read the tree only for
+    # writes that land in it.
+    if args.cmd == "hook" and not hook_target():
+        return
     roots, by_id, problems = load()
     if args.cmd in ("check", "hook"):
         {"check": cmd_check, "hook": cmd_hook}[args.cmd](args, roots, by_id, problems)

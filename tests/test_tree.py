@@ -257,6 +257,11 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("status must be one of", result.stderr)
 
+    def test_hook_does_not_read_the_tree_for_other_files(self):
+        self.write("a/one/node.md", "unparseable")
+        self.assertEqual(self.hook(self.tree.parent / "README.md").returncode, 0)
+        self.assertEqual(self.run_tool("hook", stdin="not json").returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
