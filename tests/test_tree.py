@@ -283,6 +283,13 @@ class TreeTest(unittest.TestCase):
         self.assertNotIn("a-one", self.ok("due", "--under", "b"))
         self.assertIn("and 3 more due", self.ok("due", "--limit", "2"))
 
+    def test_due_prefer_puts_one_subtree_first_after_slipped(self):
+        self.write("a/one/node.md", leaf("a-one", 1, "active", (3, 3, 3, 3), ago(40)))
+        self.write("b/one/node.md", leaf("b-one", 1, "active", (3, 3, 3, 3), ago(20)))
+        self.assertTrue(self.ok("due").startswith("a-one"))
+        self.assertTrue(self.ok("due", "--prefer", "b").startswith("b-one"))
+        self.assertIn("a-one", self.ok("due", "--prefer", "b", "--limit", "9"))
+
     # next, list, show
 
     def test_next_follows_order_prerequisites_and_scope(self):

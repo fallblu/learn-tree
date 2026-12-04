@@ -6,8 +6,9 @@ Read:
   next [id]              print the next leaf to learn, optionally within a subtree;
                          with no id it rotates through the focus nodes if set
   show <id>              print one node's details and its ancestors
-  due [--under id] [--exclude id] [--limit n]
-                         subskills due for spaced review; slipped ones first
+  due [--under id] [--exclude id] [--prefer id] [--limit n]
+                         subskills due for spaced review; slipped ones first,
+                         then those under the preferred node
   status [id] [--depth n]
                          dashboard: tree, totals, next session, reviews due,
                          slipped leaves, open logs, stale notes
@@ -467,6 +468,9 @@ def cmd_due(args, roots, by_id):
     tops = [find(by_id, args.under)] if args.under else roots
     leaves = [l for r in tops for l in r.leaves() if l.id != args.exclude]
     rows = due_rows(leaves, datetime.date.today())
+    if args.prefer:
+        near = {leaf.id for leaf in find(by_id, args.prefer).leaves()}
+        rows.sort(key=lambda r: (not r[0], r[2].id not in near))  # stable: keeps overdue order
     if not rows:
         print("Nothing is due for review.")
     for slipped, overdue, node, i, s, tested in rows[: args.limit]:
@@ -861,6 +865,7 @@ def main():
     p = sub.add_parser("due")
     p.add_argument("--under")
     p.add_argument("--exclude")
+    p.add_argument("--prefer")
     p.add_argument("--limit", type=int, default=5)
     p = sub.add_parser("status")
     p.add_argument("id", nargs="?")
