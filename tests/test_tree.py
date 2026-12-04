@@ -193,6 +193,15 @@ class TreeTest(unittest.TestCase):
         self.write("a/one/node.md", leaf("a-one", 1, "done", (4, 4, 4, 4), ago(1)))
         self.assertEqual(self.ok("next").strip(), "a-two")
 
+    def test_next_names_first_blocked_leaf_and_what_it_needs(self):
+        self.write("b/node.md", branch("b", 2).replace("order: 2", "order: 2\nprerequisites: [a]"))
+        for i in range(2, 30):
+            self.write(f"b/n{i}/node.md", leaf(f"b-n{i}", i))
+        out = self.ok("next", "b")
+        self.assertIn("29 blocked", out)
+        self.assertIn("  b-one\n  needs a (planned, 0%)", out)
+        self.assertEqual(len(out.splitlines()), 3)
+
     def test_next_prefers_active_leaf(self):
         self.write("b/one/node.md", leaf("b-one", 1, "active"))
         self.assertEqual(self.ok("next").strip(), "b-one")

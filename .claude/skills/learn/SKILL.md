@@ -19,6 +19,11 @@ repository instead of changing directory.
 - Argument `$ARGUMENTS`: treat it as an id; if that fails, run
   `python3 tools/tree.py list` and match it against titles. Ask if ambiguous.
 - If the match is a branch, use `python3 tools/tree.py next <branch id>`.
+- If `next` prints a leaf id, that is the node. If it says no leaf has its
+  prerequisites done, it names the first blocked leaf and what that leaf
+  needs. Tell the user both, and offer the choice: a session on the
+  prerequisite (`python3 tools/tree.py next <prerequisite id>`), or the
+  blocked leaf anyway.
 - If the tree has no fitting node, offer `/learn-plan` instead of improvising.
 
 Run `python3 tools/tree.py show <id>`. If a prerequisite is not done, say so and

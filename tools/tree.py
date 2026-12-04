@@ -274,13 +274,11 @@ def find_cycle(needs):
     return None
 
 
-def prereqs_met(node, by_id):
-    # Prerequisites on a branch apply to everything under it.
-    for n in node.ancestors() + [node]:
-        for p in n.prereqs:
-            if p in by_id and by_id[p].status() != "done":
-                return False
-    return True
+def unmet(node, by_id):
+    """Ids of the prerequisites of a node that are not done yet. Prerequisites
+    on a branch apply to everything under it."""
+    return [p for n in node.ancestors() + [node] for p in n.prereqs
+            if p in by_id and by_id[p].status() != "done"]
 
 
 def due_rows(leaves, today):
@@ -312,13 +310,18 @@ def cmd_next(args, roots, by_id, leaves=None):
         tops = [find(by_id, args.id)] if args.id else roots
         leaves = [leaf for r in tops for leaf in r.leaves()]
     open_leaves = [n for n in leaves if n.status() != "done"]
-    ready = [n for n in open_leaves if prereqs_met(n, by_id)]
+    ready = [n for n in open_leaves if not unmet(n, by_id)]
     if not open_leaves:
         print("Nothing left to learn: every leaf is done (or the tree is empty).")
     elif not ready:
-        print("No leaf has its prerequisites met. Blocked leaves:")
-        for n in open_leaves:
-            print(f"  {n.id}")
+        # One line per leaf would be hundreds under a blocked root; name the
+        # first in order and what holds it back.
+        first = open_leaves[0]
+        print(f"No leaf has its prerequisites done ({len(open_leaves)} blocked). "
+              "First in order:")
+        print(f"  {first.id}")
+        for p in dict.fromkeys(unmet(first, by_id)):
+            print(f"  needs {p} ({by_id[p].status()}, {by_id[p].progress():.0%})")
     else:
         # Finish what is started before opening something new.
         pick = next((n for n in ready if n.status() == "active"), ready[0])
