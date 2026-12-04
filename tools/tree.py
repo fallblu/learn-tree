@@ -13,11 +13,13 @@ Read:
   check                  validate the tree; exit 1 on problems
 
 Write:
-  record <id> <n> [level] [--date YYYY-MM-DD]
+  record <id> <n> [level] [--unaided] [--date YYYY-MM-DD]
                          subskill number n of a leaf was tested today; with a
-                         level, set it. A planned leaf becomes active. The
-                         output shows the date it replaces; --date puts one
-                         back or records a test made on another day.
+                         level, set it. A planned leaf becomes active.
+                         --unaided says the answer needed no help; level 4 and
+                         above are refused without two such checks in a row.
+                         The output shows the date it replaces; --date puts
+                         one back or records a test made on another day.
   mark <id> <status>     set a leaf's status (planned | active | done)
   log <id> [--kind session|review]
                          create today's log for a leaf and print its path; a
@@ -44,7 +46,9 @@ LOG_KINDS = ("session", "review")
 LOG_STATES = ("open", "closed")
 NODE_KEYS = {"id", "title", "order", "prerequisites"}
 LEAF_KEYS = {"status", "target_level", "subskills"}
-SUBSKILL_KEYS = {"name", "level", "last_tested", "interval"}
+SUBSKILL_KEYS = {"name", "level", "last_tested", "interval", "unaided"}
+# Level 4 and above take this many unaided checks in a row.
+UNAIDED_FOR_INDEPENDENT = 2
 # Directory names that never hold nodes; hidden directories are skipped too.
 NOT_NODES = ("work", "sessions")
 # Days until a subskill at a given level is first due for review. Each review
@@ -372,6 +376,8 @@ def cmd_show(args, roots, by_id):
             tested, note = as_date(s.get("last_tested")), ""
             if tested and (reviewed or s.get("level", 0) >= REVIEW_FROM_LEVEL):
                 note = f"; review due {tested + datetime.timedelta(days=review_days(s))}"
+            if s.get("unaided"):
+                note += f"; unaided checks: {s['unaided']}"
             print(f"  {i:>2}. [{bar(s.get('level', 0) / 5)}] {s.get('level', 0)}/5  "
                   f"{s.get('name')}  (last tested: {s.get('last_tested') or 'never'}{note})")
         if node.slipped():
@@ -533,6 +539,10 @@ def collect_problems(roots, by_id, problems):
             if days is not None and (isinstance(days, bool) or not isinstance(days, int)
                                      or days < 1):
                 problems.append(f"{where}: {s['name']!r} interval must be a number of days")
+            run = s.get("unaided")
+            if run is not None and (isinstance(run, bool) or not isinstance(run, int)
+                                    or run < 1):
+                problems.append(f"{where}: {s['name']!r} unaided must be a count")
         for log in logs:
             lwhere = str(rel(log))
             if not LOG_NAME.match(log.stem):
@@ -648,6 +658,14 @@ def cmd_record(args, roots, by_id):
             sys.exit("--date must be YYYY-MM-DD and not in the future")
         today = args.date
     before = sub.get("last_tested") or "never"
+    # Unaided checks in a row. A check that failed or needed help ends the
+    # run. A subskill already at 4 has made its two.
+    run = UNAIDED_FOR_INDEPENDENT if old >= 4 else sub.get("unaided") or 0
+    run = run + 1 if args.unaided else 0
+    if new >= 4 and run < UNAIDED_FOR_INDEPENDENT:
+        sys.exit(f"level {new} needs {UNAIDED_FOR_INDEPENDENT} unaided checks in a row and "
+                 f"this would be {run}. Pass --unaided if the answer needed no help; "
+                 "otherwise record 3 or lower.")
 
     lines, end = frontmatter_lines(node.path)
     starts = [i for i in range(1, end) if re.match(r"^\s*- name:", lines[i])]
@@ -668,6 +686,9 @@ def cmd_record(args, roots, by_id):
     # Stored only once it differs from the first interval for the level.
     added += set_key(lines, start + 1, stop + added, dash + 2, "interval",
                      days if days != REVIEW_DAYS[new] else None)
+    # Kept only while it still decides something: below level 4.
+    added += set_key(lines, start + 1, stop + added, dash + 2, "unaided",
+                     run if run and new < 4 else None)
     activated = node.meta.get("status") == "planned"
     if activated:
         set_key(lines, 1, end + added, 0, "status", "active")
@@ -678,6 +699,8 @@ def cmd_record(args, roots, by_id):
           f"(was {before})")
     if new >= REVIEW_FROM_LEVEL:
         print(f"next review in {days} days")
+    if new < 4 and args.unaided:
+        print(f"unaided checks in a row: {run} of {UNAIDED_FOR_INDEPENDENT} for level 4")
     if activated:
         print("status: planned -> active")
     if node.status() == "done" and new < node.target:
@@ -774,6 +797,8 @@ def main():
     p.add_argument("n", type=int)
     p.add_argument("level", type=int, nargs="?")
     p.add_argument("--date", help="the day it was tested, if not today")
+    p.add_argument("--unaided", action="store_true",
+                   help="the answer was right with no hint or narrowing question")
     p = sub.add_parser("mark")
     p.add_argument("id")
     p.add_argument("status", choices=STATUSES)

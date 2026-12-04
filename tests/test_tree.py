@@ -184,10 +184,10 @@ class TreeTest(unittest.TestCase):
 
     def test_passed_reviews_double_the_interval_and_a_failure_resets_it(self):
         self.write("a/one/node.md", leaf("a-one", 1, "active", (4, 4, 4, 4), ago(30)))
-        self.assertIn("next review in 60 days", self.ok("record", "a-one", "1"))
+        self.assertIn("next review in 60 days", self.ok("record", "a-one", "1", "--unaided"))
         self.assertIn("    interval: 60\n", self.read("a/one/node.md"))
         # An early review does not shorten the wait already earned.
-        self.assertIn("next review in 60 days", self.ok("record", "a-one", "1"))
+        self.assertIn("next review in 60 days", self.ok("record", "a-one", "1", "--unaided"))
         self.assertIn("next review in 7 days", self.ok("record", "a-one", "1", "3"))
         self.assertNotIn("interval", self.read("a/one/node.md"))
         text = self.read("a/one/node.md").replace(f"last_tested: {ago(30)}",
@@ -197,6 +197,24 @@ class TreeTest(unittest.TestCase):
         self.assertIn("a-one | #3", self.ok("due", "--limit", "9"))
         self.write("a/one/node.md", text.replace("interval: 300", "interval: soon"))
         self.assertIn("interval must be a number of days", self.fails("check"))
+
+    def test_level_four_takes_two_unaided_checks_in_a_row(self):
+        self.assertIn("needs 2 unaided checks", self.fails("record", "a-one", "1", "4"))
+        self.assertIn("needs 2 unaided", self.fails("record", "a-one", "1", "4", "--unaided"))
+        self.assertIn("1 of 2", self.ok("record", "a-one", "1", "3", "--unaided"))
+        self.assertIn("    unaided: 1\n", self.read("a/one/node.md"))
+        self.assertIn("unaided checks: 1", self.ok("show", "a-one"))
+        # A hinted answer ends the run.
+        self.ok("record", "a-one", "1", "3")
+        self.assertNotIn("unaided", self.read("a/one/node.md"))
+        self.fails("record", "a-one", "1", "4", "--unaided")
+        self.ok("record", "a-one", "1", "--unaided")
+        self.ok("record", "a-one", "1", "4", "--unaided")
+        self.assertNotIn("unaided", self.read("a/one/node.md"))
+        # At 4, a check without --unaided cannot hold the level.
+        self.fails("record", "a-one", "1")
+        self.ok("record", "a-one", "1", "5", "--unaided")
+        self.ok("check")
 
     def test_record_inserts_missing_keys(self):
         text = leaf("a-one", 1).replace("    level: 0\n    last_tested: null\n", "", 1)
@@ -220,7 +238,8 @@ class TreeTest(unittest.TestCase):
     def test_mark_done_requires_target(self):
         self.write("a/one/node.md", leaf("a-one", 1, "active", (4, 4, 3, 4), ago(0)))
         self.assertIn("below target", self.fails("mark", "a-one", "done"))
-        self.ok("record", "a-one", "3", "4")
+        self.ok("record", "a-one", "3", "--unaided")
+        self.ok("record", "a-one", "3", "4", "--unaided")
         self.ok("mark", "a-one", "done")
         self.assertIn("status: done", self.read("a/one/node.md"))
 
