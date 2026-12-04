@@ -193,6 +193,8 @@ def cmd_show(args, roots, by_id):
     else:
         for c in node.children:
             print(f"  child: {c.id} ({c.status()}, {c.progress():.0%})")
+    notes = node.dir / "notes.md"
+    print("notes:", notes.relative_to(ROOT) if notes.exists() else "none yet")
     for n in node.ancestors() + [node]:
         if n.body:
             print(f"\n--- {n.title} ---\n{n.body}")

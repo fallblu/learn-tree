@@ -55,6 +55,69 @@ subskills:                      # 4-10 per leaf
 `sessions/YYYY-MM-DD.md` inside a leaf (add `-2`, `-3` for more on one day).
 Append-only: never edit an old log. Format is defined in the `/study` skill.
 
+## notes.md
+
+Synthesized notes, one per node, written only by the `scribe` agent and rebuilt
+from the session logs each time. Do not edit them by hand in a session; fix the
+source (a new session log) and re-run the scribe. To refresh one manually, ask
+for the scribe agent to be run on a leaf id.
+
+Leaf format:
+
+```markdown
+---
+node: cpp-core-language-classes
+updated: 2026-12-04
+sessions: [2026-12-01, 2026-12-04]
+---
+# Classes
+
+## Where things stand
+One short paragraph, then one line per subskill: level, and the evidence for it.
+
+## <Subskill name>            (one section per subskill that has been worked on)
+### What it is
+The subject matter as covered in the sessions, with the examples and code used.
+### Demonstrated
+What the learner showed they can do, each item dated.
+### Explained
+What the tutor had to tell them, each item dated. Not yet the learner's own.
+### Misconceptions
+What they believed / what is true / open or resolved, with dates.
+
+## Not covered yet
+Subskills and parts of subskills no session has reached.
+
+## To re-test
+Open misconceptions and shaky items the next session should start with.
+
+## Session history
+One line per session: date, link to the log, what moved.
+
+## Disagreements                (only when there are any)
+Where a log and node.md disagree, or a log contradicts itself.
+```
+
+Branch format:
+
+```markdown
+---
+node: cpp-core-language
+updated: 2026-12-04
+---
+# Core Language
+
+## Where things stand
+Progress across the branch in a few sentences.
+
+## Children
+One line per child with notes: status, progress, link to its notes.md, and the
+one thing most worth knowing about it.
+
+## Patterns
+Strengths and misconceptions that show up in more than one child.
+```
+
 ## Rules for recording progress
 
 - Record only what the learner demonstrated in the session. A level changes only

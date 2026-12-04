@@ -69,7 +69,12 @@ Close when the final assessment is passed, when the user says "save state",
    # <leaf title>: session <n>, <date>
 
    ## Covered
-   What was actually worked on, in the order it happened.
+   What was actually worked on, in the order it happened. This is the only
+   record of the session the scribe will see, so be specific. For each
+   exchange that mattered, record: the question or exercise (with any code,
+   verbatim), the user's answer in their own words including wrong attempts,
+   whether they got there themselves or had to be told, and the correct
+   resolution.
 
    ## Level changes
    - <subskill>: 2 -> 3. Evidence: <what the user did that earned it>.
@@ -90,7 +95,12 @@ Close when the final assessment is passed, when the user says "save state",
 2. Confirm every `node.md` touched this session matches the final levels.
 3. Set `status: done` only if the final assessment was passed this session.
 4. Run `python3 tools/tree.py check` and fix anything it reports.
-5. Show `python3 tools/tree.py list <root id>` and name the next session
+5. Run the `scribe` agent on this leaf's id, and once more for each other leaf
+   whose subskills were reviewed this session. It rewrites the `notes.md`
+   files from the logs. Do not write `notes.md` yourself. Relay anything the
+   scribe reports as contradictory or too thin, and if a log of yours was the
+   cause, write a corrected follow-up log (never edit the old one) and re-run.
+6. Show `python3 tools/tree.py list <root id>` and name the next session
    (`python3 tools/tree.py next`).
 
 ## Recording rules
