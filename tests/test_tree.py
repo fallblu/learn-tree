@@ -1,0 +1,248 @@
+"""Tests for tools/tree.py, run against a throwaway tree.
+
+    python3 -m unittest discover tests
+"""
+import datetime
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "tools" / "tree.py"
+TODAY = datetime.date.today()
+
+
+def ago(days):
+    return (TODAY - datetime.timedelta(days=days)).isoformat()
+
+
+def leaf(node_id, order, status="planned", levels=(0, 0, 0, 0), tested=None,
+         target=4, prereqs=None):
+    out = [f"id: {node_id}", f'title: "{node_id} title"', f"order: {order}"]
+    if prereqs:
+        out.append(f"prerequisites: [{', '.join(prereqs)}]")
+    out += [f"status: {status}", f"target_level: {target}", "subskills:"]
+    for i, level in enumerate(levels, 1):
+        out += [f'  - name: "Skill {i}: explain it"', f"    level: {level}",
+                f"    last_tested: {tested or 'null'}"]
+    return "---\n" + "\n".join(out) + "\n---\n\nScope.\n"
+
+
+def branch(node_id, order):
+    return f"---\nid: {node_id}\ntitle: {node_id}\norder: {order}\n---\n\nSummary.\n"
+
+
+class TreeTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.tree = Path(self.tmp.name) / "tree"
+        self.write("a/node.md", branch("a", 1))
+        self.write("a/one/node.md", leaf("a-one", 1))
+        self.write("a/two/node.md", leaf("a-two", 2, prereqs=["a-one"]))
+        self.write("b/node.md", branch("b", 2))
+        self.write("b/one/node.md", leaf("b-one", 1))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, path, text):
+        target = self.tree / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+    def read(self, path):
+        return (self.tree / path).read_text(encoding="utf-8")
+
+    def run_tool(self, *args, stdin=None):
+        return subprocess.run([sys.executable, str(SCRIPT), *args], input=stdin,
+                              capture_output=True, text=True,
+                              env={**os.environ, "LEARN_TREE": str(self.tree)})
+
+    def ok(self, *args):
+        result = self.run_tool(*args)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout
+
+    def fails(self, *args):
+        result = self.run_tool(*args)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        return result.stdout + result.stderr
+
+    # check
+
+    def test_check_passes_on_valid_tree(self):
+        self.assertIn("OK: 5 nodes", self.ok("check"))
+
+    def test_check_rejects_prerequisite_that_comes_later(self):
+        self.write("a/one/node.md", leaf("a-one", 1, prereqs=["a-two"]))
+        self.assertIn("does not come earlier", self.fails("check"))
+
+    def test_check_rejects_prerequisite_on_own_ancestor(self):
+        self.write("a/one/node.md", leaf("a-one", 1, prereqs=["a"]))
+        self.assertIn("does not come earlier", self.fails("check"))
+
+    def test_check_rejects_level_without_test_date(self):
+        self.write("b/one/node.md", leaf("b-one", 1, "active", (2, 0, 0, 0)))
+        self.assertIn("never tested", self.fails("check"))
+
+    def test_check_rejects_future_date_and_planned_progress(self):
+        self.write("b/one/node.md", leaf("b-one", 1, "planned", (2, 0, 0, 0), ago(-3)))
+        out = self.fails("check")
+        self.assertIn("in the future", out)
+        self.assertIn("leaf is planned", out)
+
+    def test_check_rejects_bad_log_name_and_frontmatter(self):
+        self.write("b/one/sessions/notes.md", "no frontmatter")
+        out = self.fails("check")
+        self.assertIn("log name must be", out)
+        self.assertIn("frontmatter", out)
+
+    def test_check_allows_slipped_done_leaf(self):
+        self.write("b/one/node.md", leaf("b-one", 1, "done", (4, 4, 2, 4), ago(1)))
+        self.ok("check")
+
+    # record and mark
+
+    def test_record_sets_level_date_and_activates(self):
+        out = self.ok("record", "a-one", "2", "3")
+        self.assertIn("0 -> 3", out)
+        self.assertIn("planned -> active", out)
+        text = self.read("a/one/node.md")
+        self.assertIn("status: active", text)
+        self.assertEqual(text.count("level: 3"), 1)
+        self.assertEqual(text.count(f"last_tested: {TODAY}"), 1)
+        self.assertIn('  - name: "Skill 2: explain it"\n    level: 3', text)
+        self.assertTrue(text.endswith("---\n\nScope.\n"))
+        self.ok("check")
+
+    def test_record_without_level_only_updates_date(self):
+        self.write("a/one/node.md", leaf("a-one", 1, "active", (3, 3, 3, 3), ago(9)))
+        self.assertIn("held at 3", self.ok("record", "a-one", "4"))
+        text = self.read("a/one/node.md")
+        self.assertEqual(text.count("level: 3"), 4)
+        self.assertEqual(text.count(f"last_tested: {TODAY}"), 1)
+
+    def test_record_inserts_missing_keys(self):
+        text = leaf("a-one", 1).replace("    level: 0\n    last_tested: null\n", "", 1)
+        self.write("a/one/node.md", text)
+        self.ok("record", "a-one", "1", "2")
+        self.assertIn(f'explain it"\n    level: 2\n    last_tested: {TODAY}\n  - name',
+                      self.read("a/one/node.md"))
+        self.ok("check")
+
+    def test_record_rejects_bad_arguments(self):
+        self.fails("record", "a-one", "9", "3")
+        self.fails("record", "a-one", "1", "6")
+        self.fails("record", "a", "1", "3")
+
+    def test_record_reports_slip_and_leaf_stays_done(self):
+        self.write("b/one/node.md", leaf("b-one", 1, "done", (4, 4, 4, 4), ago(30)))
+        self.assertIn("SLIPPED", self.ok("record", "b-one", "1", "2"))
+        self.assertIn("status: done", self.read("b/one/node.md"))
+        self.assertIn("Slipped", self.ok("status"))
+
+    def test_mark_done_requires_target(self):
+        self.write("a/one/node.md", leaf("a-one", 1, "active", (4, 4, 3, 4), ago(0)))
+        self.assertIn("below target", self.fails("mark", "a-one", "done"))
+        self.ok("record", "a-one", "3", "4")
+        self.ok("mark", "a-one", "done")
+        self.assertIn("status: done", self.read("a/one/node.md"))
+
+    # due
+
+    def test_due_skips_material_still_being_learned(self):
+        self.write("a/one/node.md", leaf("a-one", 1, "active", (2, 3, 0, 4), ago(10)))
+        out = self.ok("due")
+        self.assertIn("a-one | #2 |", out)
+        self.assertNotIn("#1", out)
+        self.assertNotIn("#4", out)  # level 4 is due after 21 days, not 10
+
+    def test_due_lists_slipped_first_and_respects_filters(self):
+        self.write("a/one/node.md", leaf("a-one", 1, "active", (3, 3, 3, 3), ago(40)))
+        self.write("b/one/node.md", leaf("b-one", 1, "done", (2, 4, 4, 4), ago(5)))
+        lines = self.ok("due", "--limit", "20").splitlines()
+        self.assertTrue(lines[0].startswith("b-one | #1 |"))
+        self.assertTrue(lines[0].endswith("SLIPPED"))
+        self.assertEqual(len(lines), 5)
+        self.assertNotIn("b-one", self.ok("due", "--exclude", "b-one"))
+        self.assertNotIn("a-one", self.ok("due", "--under", "b"))
+        self.assertIn("and 3 more due", self.ok("due", "--limit", "2"))
+
+    # next, list, show
+
+    def test_next_follows_order_prerequisites_and_scope(self):
+        self.assertEqual(self.ok("next").strip(), "a-one")
+        self.assertEqual(self.ok("next", "b").strip(), "b-one")
+        self.write("a/one/node.md", leaf("a-one", 1, "done", (4, 4, 4, 4), ago(1)))
+        self.assertEqual(self.ok("next").strip(), "a-two")
+
+    def test_next_prefers_active_leaf(self):
+        self.write("b/one/node.md", leaf("b-one", 1, "active"))
+        self.assertEqual(self.ok("next").strip(), "b-one")
+
+    def test_list_depth_limits_output(self):
+        self.assertEqual(len(self.ok("list", "--depth", "0").splitlines()), 2)
+        self.assertEqual(len(self.ok("list").splitlines()), 5)
+
+    def test_show_numbers_subskills_and_inherits_prerequisites(self):
+        out = self.ok("show", "a-two")
+        self.assertIn(" 1. [", out)
+        self.assertIn("prerequisite: a-one (planned)", out)
+
+    # logs
+
+    def test_log_names_order_and_close(self):
+        first = self.ok("log", "a-one").strip()
+        self.assertEqual(first, f"tree/a/one/sessions/{TODAY}.md")
+        self.assertIn("open session log already exists", self.fails("log", "a-one"))
+        review = self.ok("log", "a-one", "--kind", "review").strip()
+        self.assertEqual(review, f"tree/a/one/sessions/{TODAY}-2.md")
+        out = self.ok("show", "a-one")
+        self.assertIn(f"latest log: {review}", out)
+        self.assertEqual(out.count("OPEN log"), 2)
+        self.assertIn("Open logs", self.ok("status"))
+        self.assertEqual(self.ok("close", "a-one").count("closed:"), 2)
+        self.assertIn("state: closed", self.read(f"a/one/sessions/{TODAY}.md"))
+        self.assertIn("session 2,", self.read_new_log())
+        self.ok("check")
+
+    def read_new_log(self):
+        return (self.tree.parent / self.ok("log", "a-one").strip()).read_text()
+
+    def test_latest_log_sorts_suffixes_numerically(self):
+        for name in ("2026-01-05", "2026-01-05-2", "2026-01-05-10"):
+            self.write(f"a/one/sessions/{name}.md",
+                       "---\nnode: a-one\ndate: 2026-01-05\nkind: session\n"
+                       "state: closed\n---\n# log\n")
+        self.assertIn("latest log: tree/a/one/sessions/2026-01-05-10.md",
+                      self.ok("show", "a-one"))
+
+    def test_notes_stale_ignores_open_logs(self):
+        self.ok("log", "a-one")
+        self.assertNotIn("Notes out of date", self.ok("status"))
+        self.ok("close", "a-one")
+        self.assertIn("Notes out of date", self.ok("status"))
+        self.write("a/one/notes.md",
+                   f"---\nnode: a-one\nupdated: {TODAY}\nsessions: [{TODAY}]\n---\n# n\n")
+        self.assertNotIn("Notes out of date", self.ok("status"))
+
+    # hook
+
+    def hook(self, path):
+        payload = json.dumps({"tool_input": {"file_path": str(path)}})
+        return self.run_tool("hook", stdin=payload)
+
+    def test_hook_blocks_only_on_problems_under_the_tree(self):
+        self.assertEqual(self.hook(self.tree / "a/one/node.md").returncode, 0)
+        self.write("a/one/node.md", leaf("a-one", 1, "bogus"))
+        self.assertEqual(self.hook(self.tree.parent / "README.md").returncode, 0)
+        result = self.hook(self.tree / "a/one/node.md")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("status must be one of", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
