@@ -24,15 +24,30 @@ To start from nothing instead, create an empty `tree/` and run `git init` in
 it.
 
 Sessions set exercises that are compiled and run, so install the toolchain for
-whatever you are learning (a C++ compiler, OCaml, Lean, NumPy and so on). The
-tutor checks at the start of a session and offers to work on paper if it is
-missing.
+whatever you are learning (a C++ compiler, OCaml, NumPy and so on). The tutor
+checks at the start of a session and offers to work on paper if it is missing.
+
+A subject that needs a large library builds it once, in a project shared by
+all its leaves and kept in the data repository; the root's scope names the
+project and the command that checks a file. For Lean with Mathlib that is a
+Lake project, by convention at `tree/lean/`:
+
+```bash
+curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh
+cd tree/lean
+lake exe cache get
+lake build
+```
+
+The project pins its Lean and Mathlib versions in `lean-toolchain` and
+`lake-manifest.json`, and its build cache (several gigabytes, in `.lake/`) is
+ignored by git.
 
 ## Use
 
 | Command | What it does |
 | --- | --- |
-| `/learn-plan <subject>` | Splits a subject into a tree of topics, each sized for one session |
+| `/learn-plan <subject>` | Splits a subject into a tree of topics, or revises a plan that exists |
 | `/learn [topic]` | Runs one tutoring session on the next topic, or the named one, and records the result |
 | `/learn-review [topic]` | Re-tests subskills that are due for review, with no new material |
 | `/learn-status [topic]` | Shows progress, the next session and what is due for review |
@@ -46,21 +61,39 @@ The same information is available without Claude:
 python3 tools/tree.py status
 ```
 
-`tools/tree.py` also has `list`, `next`, `show <id>`, `due` and `check`, and
-the commands the skills use to write progress: `record`, `mark`, `log` and
-`close`. Its tests run with `python3 -m unittest discover tests`.
+`tools/tree.py` also has `list`, `next`, `show <id>`, `due`, `check` and
+`focus`, and the commands the skills use to write progress: `record`, `mark`,
+`log` and `close`. Ids are long; any command takes a unique ending of one
+(`show classes`). `check --lint` adds advice on a plan: prerequisites that are
+already implied, oversized leaves, subskills that repeat each other. Its tests
+run with `python3 -m unittest discover tests`.
+
+With several subjects planned, `/learn` with no argument starts at the first
+unfinished topic of the first one. To rotate through the subjects you are
+working on instead, name them once:
+
+```bash
+python3 tools/tree.py focus math proof-assistants
+```
 
 ## How the tree works
 
 - Every topic is a directory with a `node.md`. A topic with child topics is a
-  branch; one without is a leaf, scoped to a single session.
+  branch; one without is a leaf. A leaf of short exercises is scoped to a
+  single session; a leaf of proofs follows one section of its text and takes
+  several.
 - A leaf lists 4 to 10 subskills, each with a level from 0 to 5. Branch
   progress is derived from the leaves.
-- A level is raised only on evidence: level 4 takes two unaided checks, one of
-  them delayed. The scale and the teaching method are in the `tutor` skill.
-- A subskill comes up for review on a schedule set by its level. If a review
-  drops a finished leaf below its target, the leaf has slipped and is reviewed
-  first.
+- A level is raised only on evidence: level 4 takes two unaided checks in a
+  row, one of them delayed, and the tool refuses it otherwise. The scale and
+  the teaching method are in the `tutor` skill.
+- A topic can name prerequisites anywhere in the tree. `/learn` skips a topic
+  until they are done.
+- A subskill comes up for review after a wait set by its level, and each
+  review it passes doubles the wait. If a review drops a finished leaf below
+  its target, the leaf has slipped and is reviewed first.
+- A leaf that is no longer wanted is marked dropped: it keeps its history and
+  leaves the queue.
 - Each session writes a log under the leaf's `sessions/` as it goes; a closed
   log is never edited.
 - `notes.md` files are rebuilt from those logs by the `scribe` agent.
