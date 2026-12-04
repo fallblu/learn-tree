@@ -327,7 +327,9 @@ class TreeTest(unittest.TestCase):
         self.assertIn("Open logs", self.ok("status"))
         self.assertIn(f"latest {TODAY} (a-one)", self.ok("status"))
         self.assertEqual(self.ok("close", "a-one").count("closed:"), 2)
-        self.assertIn("state: closed", self.read(f"a/one/sessions/{TODAY}.md"))
+        closed = self.read(f"a/one/sessions/{TODAY}.md")
+        self.assertIn("state: closed", closed)
+        self.assertRegex(closed, r'started: "\d{4}-\d\d-\d\d \d\d:\d\d"\nended: "\d{4}-')
         self.assertIn("session 2,", self.read_new_log())
         self.ok("check")
 

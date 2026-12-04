@@ -765,13 +765,18 @@ def cmd_log(args, roots, by_id):
     else:
         heading = f"# {node.title}: review, {today}"
     write_text(path, f"---\nnode: {node.id}\ndate: {today}\nkind: {args.kind}\n"
-                     f"state: open\n---\n{heading}\n\n## Covered\n")
+                     f"state: open\nstarted: \"{clock()}\"\n---\n{heading}\n\n## Covered\n")
     print(rel(path))
+
+
+def clock():
+    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
 
 
 def close_log(path):
     lines, end = frontmatter_lines(path)
     set_key(lines, 1, end, 0, "state", "closed")
+    set_key(lines, 1, end, 0, "ended", f'"{clock()}"')
     write_checked(path, lines)
 
 
