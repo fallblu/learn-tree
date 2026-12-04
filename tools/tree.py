@@ -20,7 +20,7 @@ Write:
                          above are refused without two such checks in a row.
                          The output shows the date it replaces; --date puts
                          one back or records a test made on another day.
-  mark <id> <status>     set a leaf's status (planned | active | done)
+  mark <id> <status>     set a leaf's status (planned | active | done | dropped)
   log <id> [--kind session|review]
                          create today's log for a leaf and print its path; a
                          review log already open today is printed again
@@ -41,7 +41,9 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 TREE = Path(os.environ["LEARN_TREE"]).resolve() if os.environ.get("LEARN_TREE") else ROOT / "tree"
 BASE = TREE.parent
-STATUSES = ("planned", "active", "done")
+# A dropped leaf is retired: kept with its logs, but out of `next`, `due`,
+# progress and every branch's status.
+STATUSES = ("planned", "active", "done", "dropped")
 LOG_KINDS = ("session", "review")
 LOG_STATES = ("open", "closed")
 NODE_KEYS = {"id", "title", "order", "prerequisites"}
@@ -91,15 +93,21 @@ class Node:
     def status(self):
         if self.is_leaf:
             return self.meta.get("status", "planned")
-        states = {leaf.status() for leaf in self.leaves()}
+        states = {leaf.status() for leaf in self.leaves()} - {"dropped"}
+        if not states:
+            return "dropped"
         if states == {"done"}:
             return "done"
         return "planned" if states == {"planned"} else "active"
 
+    def live_leaves(self):
+        return [leaf for leaf in self.leaves() if leaf.status() != "dropped"]
+
     def progress(self):
-        """Fraction of the way to target, over all subskills below this node."""
+        """Fraction of the way to target, over all subskills below this node
+        that are still being pursued."""
         earned = total = 0
-        for leaf in self.leaves():
+        for leaf in self.live_leaves() or self.leaves():
             for s in leaf.subskills:
                 earned += min(s.get("level", 0), leaf.target)
                 total += leaf.target
@@ -309,13 +317,15 @@ def unmet(node, by_id):
     """Ids of the prerequisites of a node that are not done yet. Prerequisites
     on a branch apply to everything under it."""
     return [p for n in node.ancestors() + [node] for p in n.prereqs
-            if p in by_id and by_id[p].status() != "done"]
+            if p in by_id and by_id[p].status() not in ("done", "dropped")]
 
 
 def due_rows(leaves, today):
     """(slipped, overdue days, leaf, subskill number, subskill, last tested)."""
     rows = []
     for node in leaves:
+        if node.status() == "dropped":
+            continue
         done = node.status() == "done"
         for i, s in enumerate(node.subskills, 1):
             tested, level = as_date(s.get("last_tested")), s.get("level", 0)
@@ -340,7 +350,7 @@ def cmd_next(args, roots, by_id, leaves=None):
     if leaves is None:
         tops = [find(by_id, args.id)] if args.id else roots
         leaves = [leaf for r in tops for leaf in r.leaves()]
-    open_leaves = [n for n in leaves if n.status() != "done"]
+    open_leaves = [n for n in leaves if n.status() not in ("done", "dropped")]
     ready = [n for n in open_leaves if not unmet(n, by_id)]
     if not open_leaves:
         print("Nothing left to learn: every leaf is done (or the tree is empty).")
@@ -424,7 +434,8 @@ def cmd_status(args, roots, by_id):
     logs = sorted(owner, key=log_key)
     reviews = sum(1 for p in logs if log_meta(p).get("kind") == "review")
     print(f"\nLeaves: {counts['done']} done, {counts['active']} active, "
-          f"{counts['planned']} planned ({len(leaves)} total)")
+          f"{counts['planned']} planned ({len(leaves)} total"
+          + (f", {counts['dropped']} dropped)" if counts["dropped"] else ")"))
     print(f"Logs: {len(logs) - reviews} sessions, {reviews} reviews"
           + (f", latest {logs[-1].stem[:10]} ({owner[logs[-1]].id})" if logs else ""))
 

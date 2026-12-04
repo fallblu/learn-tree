@@ -250,6 +250,19 @@ class TreeTest(unittest.TestCase):
         self.ok("mark", "b-one", "active")
         self.ok("mark", "b-one", "planned")
 
+    def test_dropped_leaf_leaves_next_due_progress_and_prerequisites(self):
+        self.write("a/one/node.md", leaf("a-one", 1, "active", (3, 3, 3, 3), ago(40)))
+        self.ok("mark", "a-one", "dropped")
+        self.assertEqual(self.ok("next").strip(), "a-two")
+        self.assertIn("Nothing is due", self.ok("due"))
+        self.assertIn("1 dropped", self.ok("status"))
+        self.write("a/two/node.md", leaf("a-two", 2, "done", (4, 4, 4, 4), ago(1),
+                                         prereqs=["a-one"]))
+        listing = self.ok("list", "a", "--depth", "0")
+        self.assertIn("100%", listing)
+        self.assertIn("done", listing)
+        self.ok("check")
+
     # due
 
     def test_due_skips_material_still_being_learned(self):
