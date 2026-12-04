@@ -13,7 +13,9 @@ Read-only. Do not change any file under `tree/`.
    and match it against titles, asking only if it is ambiguous.
 
 2. Run `python3 tools/tree.py status [id]`, adding `--depth 2` when the scope
-   is the whole tree, and `git -C tree status --short | wc -l`.
+   is the whole tree, and `git -C tree status -sb`. The first line of the git
+   output says whether commits are waiting to be pushed; every further line is
+   an uncommitted file.
 
 3. Show the user the tree section of the output verbatim in a code block. The
    user does not see command output, so it must be in your reply. Drop the id
@@ -21,7 +23,9 @@ Read-only. Do not change any file under `tree/`.
 
 4. Below it, in a few short lines:
    - leaves done / active / planned, and sessions logged;
-   - the next session, by title, and that `/learn` starts it;
+   - the next session, by title, and that `/learn` starts it. If `status`
+     shows a focus list, name the focus nodes; if it shows the first blocked
+     leaf instead of a next session, say what that leaf is waiting for;
    - reviews due: how many, and the most overdue few by title. `/learn` opens
      with three of them; if more than about ten are due, point to
      `/learn-review`. Do not quiz them here;
@@ -31,10 +35,9 @@ Read-only. Do not change any file under `tree/`.
      closes them;
    - leaves whose notes are out of date, if any, with an offer to run the
      scribe on them;
-   - if `tree/` has uncommitted changes, say how many files. Also run
-     `git -C tree status -sb` and say if commits are waiting to be pushed:
-     sessions commit locally and never push, so the backup is the user's
-     `git -C tree push`.
+   - if `tree/` has uncommitted changes, say how many files, and say if
+     commits are waiting to be pushed: sessions commit locally and never
+     push, so the backup is the user's `git -C tree push`.
 
    Leave out any line that has nothing to report.
 
