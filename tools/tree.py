@@ -1,28 +1,55 @@
 #!/usr/bin/env python3
-"""Query the learn tree under tree/. See CLAUDE.md for the node format.
+"""Query and update the learn tree under tree/. See CLAUDE.md for the formats.
 
-Commands:
-  list [id]              print the tree (or one subtree) with status and progress
-  next                   print the next leaf to learn
+Read:
+  list [id] [--depth n]  print the tree (or one subtree) with status and progress
+  next [id]              print the next leaf to learn, optionally within a subtree
   show <id>              print one node's details and its ancestors
-  due [--exclude id] [--limit n]
-                         subskills due for spaced review, most overdue first
-  status [id]            dashboard: tree, totals, next session, reviews due,
-                         leaves whose notes.md is behind their session logs
+  due [--under id] [--exclude id] [--limit n]
+                         subskills due for spaced review; slipped ones first
+  status [id] [--depth n]
+                         dashboard: tree, totals, next session, reviews due,
+                         slipped leaves, open logs, stale notes
   check                  validate the tree; exit 1 on problems
+
+Write:
+  record <id> <n> [level]
+                         subskill number n of a leaf was tested today; with a
+                         level, set it. A planned leaf becomes active.
+  mark <id> <status>     set a leaf's status (planned | active | done)
+  log <id> [--kind session|review]
+                         create today's log for a leaf and print its path
+  close <id>             mark the leaf's open logs as closed
+
+The tree is read from tree/ next to this script, or from $LEARN_TREE.
 """
 import argparse
 import datetime
+import json
+import os
+import re
 import sys
 from pathlib import Path
 
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-TREE = ROOT / "tree"
+TREE = Path(os.environ["LEARN_TREE"]).resolve() if os.environ.get("LEARN_TREE") else ROOT / "tree"
+BASE = TREE.parent
 STATUSES = ("planned", "active", "done")
+LOG_KINDS = ("session", "review")
+LOG_STATES = ("open", "closed")
 # Days until a subskill at a given level is due for review again.
 REVIEW_DAYS = {0: 1, 1: 2, 2: 3, 3: 7, 4: 21, 5: 60}
+# Below this level a subskill is still being learned, not reviewed.
+REVIEW_FROM_LEVEL = 3
+FRONTMATTER = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)(.*)\Z", re.S)
+LOG_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})(?:-(\d+))?$")
+ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+
+def rel(path):
+    return path.relative_to(BASE)
 
 
 class Node:
@@ -64,6 +91,12 @@ class Node:
                 total += leaf.target
         return earned / total if total else 0.0
 
+    def slipped(self):
+        """Subskills of a done leaf that a later review dropped below target."""
+        if not self.is_leaf or self.status() != "done":
+            return []
+        return [s for s in self.subskills if s.get("level", 0) < self.target]
+
     def ancestors(self):
         out, n = [], self.parent
         while n:
@@ -73,14 +106,13 @@ class Node:
 
 
 def parse(path):
-    text = path.read_text(encoding="utf-8")
-    if not text.startswith("---"):
+    m = FRONTMATTER.match(path.read_text(encoding="utf-8"))
+    if not m:
         raise ValueError("missing frontmatter")
-    _, front, body = text.split("---", 2)
-    meta = yaml.safe_load(front) or {}
+    meta = yaml.safe_load(m.group(1)) or {}
     if not isinstance(meta, dict):
         raise ValueError("frontmatter is not a mapping")
-    return Node(path, meta, body)
+    return Node(path, meta, m.group(2))
 
 
 def load():
@@ -90,7 +122,7 @@ def load():
         try:
             by_dir[path.parent] = parse(path)
         except (ValueError, yaml.YAMLError) as e:
-            problems.append(f"{path.relative_to(ROOT)}: {e}")
+            problems.append(f"{rel(path)}: {e}")
     roots, by_id = [], {}
     for d, node in by_dir.items():
         parent = by_dir.get(d.parent)
@@ -100,10 +132,12 @@ def load():
         elif d.parent == TREE:
             roots.append(node)
         else:
-            problems.append(f"{node.path.relative_to(ROOT)}: parent directory has no node.md")
-        if node.id in by_id:
-            problems.append(f"duplicate id {node.id!r}: {node.path.relative_to(ROOT)}")
-        elif node.id:
+            problems.append(f"{rel(node.path)}: parent directory has no node.md")
+        if not node.id:
+            problems.append(f"{rel(node.path)}: missing id")
+        elif node.id in by_id:
+            problems.append(f"duplicate id {node.id!r}: {rel(node.path)}")
+        else:
             by_id[node.id] = node
     key = lambda n: (n.order, n.title)
     roots.sort(key=key)
@@ -118,6 +152,8 @@ def bar(frac, width=10):
 
 
 def as_date(value):
+    if isinstance(value, datetime.datetime):
+        return value.date()
     if isinstance(value, datetime.date):
         return value
     if isinstance(value, str):
@@ -128,18 +164,80 @@ def as_date(value):
     return None
 
 
+def find(by_id, node_id):
+    if node_id not in by_id:
+        sys.exit(f"no node with id {node_id!r}; run `tools/tree.py list`")
+    return by_id[node_id]
+
+
+def find_leaf(by_id, node_id):
+    node = find(by_id, node_id)
+    if not node.is_leaf:
+        sys.exit(f"{node_id} is a branch; this command needs a leaf")
+    return node
+
+
+# --- session logs -----------------------------------------------------------
+
 def log_key(path):
     """Sort key putting 2026-12-04 before 2026-12-04-2 before 2026-12-04-10."""
-    date, n = path.stem[:10], path.stem[11:]
-    return (date, int(n) if n.isdigit() else 1)
+    m = LOG_NAME.match(path.stem)
+    return (m.group(1), int(m.group(2) or 1)) if m else (path.stem, 0)
 
 
-def print_tree(node, depth=0):
-    label = "  " * depth + node.title
-    print(f"{label:<44} [{bar(node.progress())}] {node.progress():>4.0%}  "
-          f"{node.status():<8} {node.id}")
-    for c in node.children:
-        print_tree(c, depth + 1)
+def session_logs(node):
+    return sorted((node.dir / "sessions").glob("*.md"), key=log_key)
+
+
+def log_meta(path):
+    try:
+        return parse(path).meta
+    except (ValueError, yaml.YAMLError, OSError):
+        return {}
+
+
+def open_logs(node):
+    return [p for p in session_logs(node) if log_meta(p).get("state") == "open"]
+
+
+def notes_stale(node):
+    """True if the leaf has a closed log its notes.md does not cover."""
+    logs = [p for p in session_logs(node) if log_meta(p).get("state") != "open"]
+    if not logs:
+        return False
+    notes = node.dir / "notes.md"
+    if not notes.exists():
+        return True
+    try:
+        covered = {str(s) for s in parse(notes).meta.get("sessions") or []}
+    except (ValueError, yaml.YAMLError):
+        return True
+    return any(log.stem not in covered for log in logs)
+
+
+# --- reading ----------------------------------------------------------------
+
+def tree_rows(node, max_depth, depth=0):
+    rows = [("  " * depth + node.title, node)]
+    if max_depth is None or depth < max_depth:
+        for c in node.children:
+            rows += tree_rows(c, max_depth, depth + 1)
+    return rows
+
+
+def print_trees(tops, max_depth):
+    rows = [r for n in tops for r in tree_rows(n, max_depth)]
+    width = max(len(label) for label, _ in rows)
+    for label, node in rows:
+        print(f"{label:<{width}}  [{bar(node.progress())}] {node.progress():>4.0%}  "
+              f"{node.status():<8} {node.id}")
+
+
+def tree_order(roots):
+    """Position of every node's first and last leaf in the default path."""
+    index = {leaf.id: i for i, leaf in enumerate(l for r in roots for l in r.leaves())}
+    # Nodes outside the tree proper (reported separately) have no position.
+    return (lambda n: index.get(n.leaves()[0].id)), (lambda n: index.get(n.leaves()[-1].id))
 
 
 def prereqs_met(node, by_id):
@@ -151,23 +249,34 @@ def prereqs_met(node, by_id):
     return True
 
 
-def find(by_id, node_id):
-    if node_id not in by_id:
-        sys.exit(f"no node with id {node_id!r}; run `tools/tree.py list`")
-    return by_id[node_id]
+def due_rows(leaves, today):
+    """(slipped, overdue days, leaf, subskill number, subskill, last tested)."""
+    rows = []
+    for node in leaves:
+        done = node.status() == "done"
+        for i, s in enumerate(node.subskills, 1):
+            tested, level = as_date(s.get("last_tested")), s.get("level", 0)
+            if not tested or (level < REVIEW_FROM_LEVEL and not done):
+                continue
+            overdue = (today - tested).days - REVIEW_DAYS.get(level, 7)
+            if overdue >= 0:
+                rows.append((done and level < node.target, overdue, node, i, s, tested))
+    rows.sort(key=lambda r: (not r[0], -r[1]))
+    return rows
 
 
 def cmd_list(args, roots, by_id):
     tops = [find(by_id, args.id)] if args.id else roots
     if not tops:
         print("The tree is empty. Plan a topic with /learn-plan.")
-    for n in tops:
-        print_tree(n)
+        return
+    print_trees(tops, args.depth)
 
 
 def cmd_next(args, roots, by_id, leaves=None):
     if leaves is None:
-        leaves = [leaf for r in roots for leaf in r.leaves()]
+        tops = [find(by_id, args.id)] if args.id else roots
+        leaves = [leaf for r in tops for leaf in r.leaves()]
     open_leaves = [n for n in leaves if n.status() != "done"]
     ready = [n for n in open_leaves if prereqs_met(n, by_id)]
     if not open_leaves:
@@ -184,69 +293,48 @@ def cmd_next(args, roots, by_id, leaves=None):
 
 def cmd_show(args, roots, by_id):
     node = find(by_id, args.id)
-    print("path:", node.path.relative_to(ROOT))
+    print("path:", rel(node.path))
     print("breadcrumb:", " > ".join(n.title for n in node.ancestors() + [node]))
     print(f"status: {node.status()}   progress: {node.progress():.0%}   "
           f"target level: {node.target}")
-    for p in node.prereqs:
-        state = by_id[p].status() if p in by_id else "MISSING"
-        print(f"prerequisite: {p} ({state})")
+    for n in node.ancestors() + [node]:
+        for p in n.prereqs:
+            state = by_id[p].status() if p in by_id else "MISSING"
+            via = "" if n is node else f" (from {n.id})"
+            print(f"prerequisite: {p} ({state}){via}")
     if node.is_leaf:
-        for s in node.subskills:
-            print(f"  [{bar(s.get('level', 0) / 5)}] {s.get('level', 0)}/5  "
+        for i, s in enumerate(node.subskills, 1):
+            print(f"  {i:>2}. [{bar(s.get('level', 0) / 5)}] {s.get('level', 0)}/5  "
                   f"{s.get('name')}  (last tested: {s.get('last_tested') or 'never'})")
-        logs = sorted((node.dir / "sessions").glob("*.md"), key=log_key)
-        print("sessions:", len(logs))
+        if node.slipped():
+            print(f"slipped: {len(node.slipped())} subskill(s) below target on a done leaf")
+        logs = session_logs(node)
+        print("logs:", len(logs))
         if logs:
-            print("latest session:", logs[-1].relative_to(ROOT))
+            print("latest log:", rel(logs[-1]))
+        for p in open_logs(node):
+            print("OPEN log (not closed):", rel(p))
     else:
         for c in node.children:
             print(f"  child: {c.id} ({c.status()}, {c.progress():.0%})")
     notes = node.dir / "notes.md"
-    print("notes:", notes.relative_to(ROOT) if notes.exists() else "none yet")
+    print("notes:", rel(notes) if notes.exists() else "none yet")
     for n in node.ancestors() + [node]:
         if n.body:
             print(f"\n--- {n.title} ---\n{n.body}")
 
 
 def cmd_due(args, roots, by_id):
-    today = datetime.date.today()
-    rows = []
-    for node in by_id.values():
-        if not node.is_leaf or node.id == args.exclude:
-            continue
-        for s in node.subskills:
-            tested = as_date(s.get("last_tested"))
-            if not tested:
-                continue
-            overdue = (today - tested).days - REVIEW_DAYS.get(s.get("level", 0), 7)
-            if overdue >= 0:
-                rows.append((overdue, node.id, s.get("name"), s.get("level", 0), tested))
-    rows.sort(key=lambda r: -r[0])
+    tops = [find(by_id, args.under)] if args.under else roots
+    leaves = [l for r in tops for l in r.leaves() if l.id != args.exclude]
+    rows = due_rows(leaves, datetime.date.today())
     if not rows:
         print("Nothing is due for review.")
-    for overdue, node_id, name, level, tested in rows[: args.limit]:
-        print(f"{node_id} | {name} | level {level} | last tested {tested} | "
-              f"{overdue}d overdue")
-
-
-def session_logs(node):
-    return sorted((node.dir / "sessions").glob("*.md"), key=log_key)
-
-
-def notes_stale(node):
-    """True if the leaf has a session log its notes.md does not cover."""
-    logs = session_logs(node)
-    if not logs:
-        return False
-    notes = node.dir / "notes.md"
-    if not notes.exists():
-        return True
-    try:
-        covered = {str(s) for s in parse(notes).meta.get("sessions") or []}
-    except (ValueError, yaml.YAMLError):
-        return True
-    return any(log.stem not in covered for log in logs)
+    for slipped, overdue, node, i, s, tested in rows[: args.limit]:
+        print(f"{node.id} | #{i} | {s.get('name')} | level {s.get('level', 0)} | "
+              f"last tested {tested} | {overdue}d overdue" + (" | SLIPPED" if slipped else ""))
+    if len(rows) > args.limit:
+        print(f"... and {len(rows) - args.limit} more due")
 
 
 def cmd_status(args, roots, by_id):
@@ -254,37 +342,39 @@ def cmd_status(args, roots, by_id):
     if not tops:
         print("The tree is empty. Plan a topic with /learn-plan.")
         return
-    for n in tops:
-        print_tree(n)
+    print_trees(tops, args.depth)
 
     leaves = [leaf for n in tops for leaf in n.leaves()]
     counts = {s: sum(1 for n in leaves if n.status() == s) for s in STATUSES}
-    logs = sorted((log for n in leaves for log in session_logs(n)), key=lambda p: p.stem)
+    logs = sorted((log for n in leaves for log in session_logs(n)), key=log_key)
+    reviews = sum(1 for p in logs if log_meta(p).get("kind") == "review")
     print(f"\nLeaves: {counts['done']} done, {counts['active']} active, "
           f"{counts['planned']} planned ({len(leaves)} total)")
-    print(f"Sessions logged: {len(logs)}"
+    print(f"Logs: {len(logs) - reviews} sessions, {reviews} reviews"
           + (f", latest {logs[-1].stem[:10]} ({logs[-1].parent.parent.name})" if logs else ""))
 
     print("\nNext up:")
     cmd_next(args, roots, by_id, leaves)
 
-    print("\nDue for review:")
-    today = datetime.date.today()
-    rows = []
-    for node in leaves:
-        for s in node.subskills:
-            tested = as_date(s.get("last_tested"))
-            if tested:
-                overdue = (today - tested).days - REVIEW_DAYS.get(s.get("level", 0), 7)
-                if overdue >= 0:
-                    rows.append((overdue, node.id, s.get("name"), s.get("level", 0)))
-    rows.sort(key=lambda r: -r[0])
-    for overdue, node_id, name, level in rows[:10]:
-        print(f"  {overdue:>3}d overdue  level {level}  {name}  ({node_id})")
+    rows = due_rows(leaves, datetime.date.today())
+    print(f"\nDue for review: {len(rows) or 'nothing'}")
+    for slipped, overdue, node, i, s, _ in rows[:10]:
+        print(f"  {overdue:>3}d overdue  level {s.get('level', 0)}  {s.get('name')}  "
+              f"({node.id} #{i})" + ("  SLIPPED" if slipped else ""))
     if len(rows) > 10:
         print(f"  ... and {len(rows) - 10} more")
-    if not rows:
-        print("  nothing")
+
+    slipped = [n for n in leaves if n.slipped()]
+    if slipped:
+        print("\nSlipped (done, but a review dropped a subskill below target):")
+        for n in slipped:
+            print(f"  {n.id}: {len(n.slipped())} subskill(s)")
+
+    unclosed = [p for n in leaves for p in open_logs(n)]
+    if unclosed:
+        print("\nOpen logs (a session ended without closing; /learn on the leaf closes it):")
+        for p in unclosed:
+            print(f"  {rel(p)}")
 
     stale = [n.id for n in leaves if notes_stale(n)]
     if stale:
@@ -293,34 +383,81 @@ def cmd_status(args, roots, by_id):
             print(f"  {node_id}")
 
 
-def cmd_check(args, roots, by_id, problems):
+# --- validation -------------------------------------------------------------
+
+def collect_problems(roots, by_id, problems):
+    problems = list(problems)
+    today = datetime.date.today()
+    first, last = tree_order(roots)
     for node in by_id.values():
-        where = str(node.path.relative_to(ROOT))
+        where = str(rel(node.path))
+        if not ID.match(str(node.id)):
+            problems.append(f"{where}: id {node.id!r} is not kebab-case")
+        orders = [c.order for c in node.children]
+        if len(orders) != len(set(orders)):
+            problems.append(f"{where}: children share an `order` value")
         for p in node.prereqs:
             if p not in by_id:
                 problems.append(f"{where}: unknown prerequisite {p!r}")
+            elif None not in (a := last(by_id[p]), b := first(node)) and a >= b:
+                problems.append(f"{where}: prerequisite {p!r} does not come earlier "
+                                "in tree order")
+        logs = session_logs(node)
         if not node.is_leaf:
             if node.subskills:
                 problems.append(f"{where}: branch node has subskills")
+            if logs:
+                problems.append(f"{where}: branch node has session logs")
             continue
-        if node.meta.get("status") not in STATUSES:
+        status = node.meta.get("status")
+        if status not in STATUSES:
             problems.append(f"{where}: status must be one of {STATUSES}")
+        if node.target not in (4, 5):
+            problems.append(f"{where}: target_level must be 4 or 5")
         if not 4 <= len(node.subskills) <= 10:
             problems.append(f"{where}: leaf has {len(node.subskills)} subskills (want 4-10)")
         for s in node.subskills:
             if not isinstance(s, dict) or not s.get("name"):
                 problems.append(f"{where}: subskill without a name")
                 continue
-            if s.get("level", 0) not in range(6):
+            level, tested = s.get("level", 0), s.get("last_tested")
+            if isinstance(level, bool) or level not in range(6):
                 problems.append(f"{where}: {s['name']!r} level must be 0-5")
-            if s.get("last_tested") and not as_date(s["last_tested"]):
+                continue
+            if tested and not as_date(tested):
                 problems.append(f"{where}: {s['name']!r} last_tested is not a date")
-    for path in TREE.rglob("node.md"):
-        try:
-            if not parse(path).id:
-                problems.append(f"{path.relative_to(ROOT)}: missing id")
-        except (ValueError, yaml.YAMLError):
-            pass  # already reported by load()
+            elif tested and as_date(tested) > today:
+                problems.append(f"{where}: {s['name']!r} last_tested is in the future")
+            if level > 0 and not tested:
+                problems.append(f"{where}: {s['name']!r} has a level but was never tested")
+            if level > 0 and status == "planned":
+                problems.append(f"{where}: {s['name']!r} has a level but the leaf is planned")
+        for log in logs:
+            lwhere = str(rel(log))
+            if not LOG_NAME.match(log.stem):
+                problems.append(f"{lwhere}: log name must be YYYY-MM-DD[-n].md")
+            meta = log_meta(log)
+            if not meta:
+                problems.append(f"{lwhere}: missing or unreadable frontmatter")
+                continue
+            if meta.get("node") != node.id:
+                problems.append(f"{lwhere}: `node` is not {node.id!r}")
+            if meta.get("kind") not in LOG_KINDS:
+                problems.append(f"{lwhere}: kind must be one of {LOG_KINDS}")
+            if meta.get("state") not in LOG_STATES:
+                problems.append(f"{lwhere}: state must be one of {LOG_STATES}")
+        notes = node.dir / "notes.md"
+        if notes.exists():
+            try:
+                if parse(notes).meta.get("node") != node.id:
+                    problems.append(f"{rel(notes)}: `node` is not {node.id!r}")
+            except (ValueError, yaml.YAMLError) as e:
+                problems.append(f"{rel(notes)}: {e}")
+    return problems
+
+
+def cmd_check(args, roots, by_id, problems):
+    problems = collect_problems(roots, by_id, problems)
     for p in problems:
         print("PROBLEM:", p)
     if problems:
@@ -328,29 +465,187 @@ def cmd_check(args, roots, by_id, problems):
     print(f"OK: {len(by_id)} nodes")
 
 
+def cmd_hook(args, roots, by_id, problems):
+    """PostToolUse hook: validate the tree after a write under it."""
+    try:
+        target = json.load(sys.stdin).get("tool_input", {}).get("file_path", "")
+    except ValueError:
+        return
+    if not target or not Path(target).resolve().is_relative_to(TREE.resolve()):
+        return
+    problems = collect_problems(roots, by_id, problems)
+    if problems:
+        print("tools/tree.py check found problems after this write:", file=sys.stderr)
+        for p in problems:
+            print("  " + p, file=sys.stderr)
+        sys.exit(2)
+
+
+# --- writing ----------------------------------------------------------------
+
+def frontmatter_lines(path):
+    """Return (lines, index of the closing --- line)."""
+    lines = path.read_text(encoding="utf-8").split("\n")
+    if lines[0].strip() != "---":
+        sys.exit(f"{rel(path)}: missing frontmatter")
+    for i in range(1, len(lines)):
+        if lines[i].strip() == "---":
+            return lines, i
+    sys.exit(f"{rel(path)}: unterminated frontmatter")
+
+
+def set_key(lines, start, end, indent, key, value):
+    """Set `key: value` among lines[start:end] at the given indent; insert if absent."""
+    pat = re.compile(rf"^{' ' * indent}{re.escape(key)}:")
+    for i in range(start, end):
+        if pat.match(lines[i]):
+            lines[i] = f"{' ' * indent}{key}: {value}"
+            return 0
+    lines.insert(end, f"{' ' * indent}{key}: {value}")
+    return 1
+
+
+def write_checked(path, lines):
+    text = "\n".join(lines)
+    m = FRONTMATTER.match(text)
+    try:
+        ok = m and isinstance(yaml.safe_load(m.group(1)), dict)
+    except yaml.YAMLError:
+        ok = False
+    if not ok:
+        sys.exit(f"{rel(path)}: refusing to write, the result would not parse")
+    path.write_text(text, encoding="utf-8")
+
+
+def cmd_record(args, roots, by_id):
+    node = find_leaf(by_id, args.id)
+    if not 1 <= args.n <= len(node.subskills):
+        sys.exit(f"{node.id} has subskills 1-{len(node.subskills)}")
+    if args.level is not None and args.level not in range(6):
+        sys.exit("level must be 0-5")
+    sub = node.subskills[args.n - 1]
+    old = sub.get("level", 0)
+    new = old if args.level is None else args.level
+    today = datetime.date.today().isoformat()
+
+    lines, end = frontmatter_lines(node.path)
+    starts = [i for i in range(1, end) if re.match(r"^\s*- name:", lines[i])]
+    if len(starts) != len(node.subskills):
+        sys.exit(f"{rel(node.path)}: cannot locate subskills; expected one "
+                 "`- name:` line each")
+    start = starts[args.n - 1]
+    dash = len(lines[start]) - len(lines[start].lstrip())
+    stop = start + 1
+    while stop < end and (not lines[stop].strip()
+                          or len(lines[stop]) - len(lines[stop].lstrip()) > dash):
+        stop += 1
+    while not lines[stop - 1].strip():
+        stop -= 1
+    added = set_key(lines, start + 1, stop, dash + 2, "level", new)
+    added += set_key(lines, start + 1, stop + added, dash + 2, "last_tested", today)
+    activated = node.meta.get("status") == "planned"
+    if activated:
+        set_key(lines, 1, end + added, 0, "status", "active")
+    write_checked(node.path, lines)
+
+    change = f"{old} -> {new}" if new != old else f"held at {old}"
+    print(f"{node.id} #{args.n} {sub.get('name')!r}: {change}, last tested {today}")
+    if activated:
+        print("status: planned -> active")
+    if node.status() == "done" and new < node.target:
+        print(f"SLIPPED: below target {node.target} on a done leaf; it stays done "
+              "and is listed first by `due`")
+
+
+def cmd_mark(args, roots, by_id):
+    node = find_leaf(by_id, args.id)
+    if args.status == "done":
+        short = [s.get("name") for s in node.subskills if s.get("level", 0) < node.target]
+        if short:
+            sys.exit(f"{node.id} cannot be done: {len(short)} subskill(s) below "
+                     f"target {node.target}")
+    old = node.meta.get("status")
+    lines, end = frontmatter_lines(node.path)
+    set_key(lines, 1, end, 0, "status", args.status)
+    write_checked(node.path, lines)
+    print(f"{node.id}: status {old} -> {args.status}")
+
+
+def cmd_log(args, roots, by_id):
+    node = find_leaf(by_id, args.id)
+    for p in open_logs(node):
+        if log_meta(p).get("kind") == args.kind:
+            sys.exit(f"an open {args.kind} log already exists: {rel(p)}\n"
+                     f"append to it, or close it with `tools/tree.py close {node.id}`")
+    today = datetime.date.today().isoformat()
+    sessions = node.dir / "sessions"
+    sessions.mkdir(exist_ok=True)
+    path, n = sessions / f"{today}.md", 1
+    while path.exists():
+        n += 1
+        path = sessions / f"{today}-{n}.md"
+    if args.kind == "session":
+        count = sum(1 for p in session_logs(node) if log_meta(p).get("kind") == "session")
+        heading = f"# {node.title}: session {count + 1}, {today}"
+    else:
+        heading = f"# {node.title}: review, {today}"
+    path.write_text(f"---\nnode: {node.id}\ndate: {today}\nkind: {args.kind}\n"
+                    f"state: open\n---\n{heading}\n\n## Covered\n", encoding="utf-8")
+    print(rel(path))
+
+
+def cmd_close(args, roots, by_id):
+    node = find_leaf(by_id, args.id)
+    logs = open_logs(node)
+    for p in logs:
+        lines, end = frontmatter_lines(p)
+        set_key(lines, 1, end, 0, "state", "closed")
+        write_checked(p, lines)
+        print("closed:", rel(p))
+    if not logs:
+        print(f"{node.id} has no open logs")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("list").add_argument("id", nargs="?")
-    sub.add_parser("next")
+    p = sub.add_parser("list")
+    p.add_argument("id", nargs="?")
+    p.add_argument("--depth", type=int)
+    sub.add_parser("next").add_argument("id", nargs="?")
     sub.add_parser("show").add_argument("id")
-    due = sub.add_parser("due")
-    due.add_argument("--exclude")
-    due.add_argument("--limit", type=int, default=5)
-    sub.add_parser("status").add_argument("id", nargs="?")
+    p = sub.add_parser("due")
+    p.add_argument("--under")
+    p.add_argument("--exclude")
+    p.add_argument("--limit", type=int, default=5)
+    p = sub.add_parser("status")
+    p.add_argument("id", nargs="?")
+    p.add_argument("--depth", type=int)
     sub.add_parser("check")
+    sub.add_parser("hook")
+    p = sub.add_parser("record")
+    p.add_argument("id")
+    p.add_argument("n", type=int)
+    p.add_argument("level", type=int, nargs="?")
+    p = sub.add_parser("mark")
+    p.add_argument("id")
+    p.add_argument("status", choices=STATUSES)
+    p = sub.add_parser("log")
+    p.add_argument("id")
+    p.add_argument("--kind", choices=LOG_KINDS, default="session")
+    sub.add_parser("close").add_argument("id")
     args = ap.parse_args()
 
     roots, by_id, problems = load()
-    if args.cmd == "check":
-        cmd_check(args, roots, by_id, problems)
+    if args.cmd in ("check", "hook"):
+        {"check": cmd_check, "hook": cmd_hook}[args.cmd](args, roots, by_id, problems)
         return
     for p in problems:
         print("warning:", p, file=sys.stderr)
     {"list": cmd_list, "next": cmd_next, "show": cmd_show, "due": cmd_due,
-     "status": cmd_status}[args.cmd](
-        args, roots, by_id)
+     "status": cmd_status, "record": cmd_record, "mark": cmd_mark, "log": cmd_log,
+     "close": cmd_close}[args.cmd](args, roots, by_id)
 
 
 if __name__ == "__main__":
