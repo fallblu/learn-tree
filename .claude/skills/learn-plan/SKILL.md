@@ -1,21 +1,24 @@
 ---
 name: learn-plan
-description: Plan a curriculum for a subject too broad for one tutoring session by splitting it into a tree of session-sized topics under tree/. Use when the user wants to plan, map out, or add a subject or topic to the learn tree, e.g. "plan C++ core language", "add Rust to my learn tree".
+description: Plan a curriculum for a subject too broad for one tutoring session by splitting it into a tree of session-sized topics under tree/, or revise a plan that already exists. Use when the user wants to plan, map out, add or restructure a subject or topic in the learn tree, e.g. "plan C++ core language", "add Rust to my learn tree", "split the hash tables leaf".
 argument-hint: <subject or topic>
 ---
 
 # Learn plan
 
-Turn the subject in `$ARGUMENTS` into nodes in the learn tree. The node format
-and layout are in `CLAUDE.md`; follow them exactly. If no subject was given, ask
-for one.
+Turn the subject in `$ARGUMENTS` into nodes in the learn tree, or change nodes
+that are already there. The node format and layout are in `CLAUDE.md`; follow
+them exactly. If no subject was given, ask for one.
+
+Run every command from the repository root. Use `git -C tree ...` for the data
+repository instead of changing directory.
 
 ## 1. Find where it belongs
 
 Run `python3 tools/tree.py list`. If the subject, or part of it, already exists,
-extend that subtree and leave existing nodes, ids and recorded levels untouched.
-If it belongs under an existing branch (e.g. "templates" under C++), put it
-there. Otherwise it becomes a new root under `tree/`.
+this is a revision: go to "Revising a plan". If it belongs under an existing
+branch (e.g. "templates" under C++), put it there. Otherwise it becomes a new
+root under `tree/`.
 
 ## 2. Ask what the plan depends on
 
@@ -25,44 +28,97 @@ Ask the user, in one message, only what you cannot infer:
   "can do independently", or 5, "can teach it").
 - What they already know in or near the subject.
 - Anything to leave out or prioritize.
+- For a subject learned from a text: which text and edition, and whether the
+  plan should follow it section by section.
 
 Do not run a diagnostic quiz. Placement happens inside each tutoring session.
 
 ## 3. Draft the tree
 
-Split the subject top-down until every leaf is one session:
+Split the subject top-down until every leaf is the right size.
 
-- A leaf has 4-10 concrete subskills, each something a tutor can test with a
-  question or a small exercise ("explain when a copy constructor is called"),
-  not a chapter heading ("copying").
-- If a leaf needs more than 10 subskills, split it. If it has fewer than 4,
-  merge it with a sibling.
+**Size.** A leaf is the unit that is assessed and marked done. Count what it
+costs: each subskill takes a diagnostic question, two unaided checks and a
+question in the final assessment, and a target of 5 adds an edge case and a
+teach-back.
+
+- Short-answer and small-exercise subskills ("explain when a copy constructor
+  is called", "write a class with a member initializer list") take about ten
+  minutes each over all of that. A leaf of 4 to 8 of them is one session of
+  about ninety minutes. That is the default.
+- A proof ("prove Lagrange's theorem") takes thirty to forty-five minutes
+  over all of that, and a formal proof in a proof assistant an hour or more.
+  A leaf of these follows one section of the source, has 5 to 8 subskills and
+  takes several sessions. Say so in the root's scope.
+- A leaf has 4-10 subskills. If it needs more than 10, split it; fewer than
+  4, merge it with a sibling. `check --lint` points at leaves above 8.
+
+**Subskills.** Each is one thing a tutor can test with a question or an
+exercise, not a chapter heading ("copying") and not several things glued
+together ("explain X, Y and Z"). If a theorem is too large for one subskill,
+split its proof into the steps that are tested separately.
+
+**Shape.**
+
 - Keep the tree shallow: add a level only when a branch would otherwise have
   more than about 8 children.
 - Order siblings so each builds on the ones before it; that order is the
-  default path through the tree. Record a real dependency in `prerequisites`
-  as well, whether it is on an earlier sibling or on a node elsewhere in the
-  tree, because that is what warns the user when they jump to a node out of
-  order. Do not list a sibling merely because it comes first. Order the tree
-  so that prerequisites come earlier wherever that is possible. Where two
-  branches need each other, a prerequisite may point at a later node, and
-  `next` skips the leaf until that node is done. A prerequisite may not be
-  the node itself, an ancestor or a descendant, and prerequisites may not
-  form a cycle; `check` rejects those.
-- Material the user already knows well still gets a leaf; the tutor's diagnostic
-  will place them quickly. Do not pre-fill levels above 0.
+  default path through the tree.
+- Titles: title case for a root ("Proof Assistants"), sentence case for every
+  branch and leaf ("Core language").
+- Directory names are short kebab-case slugs. `work`, `sessions` and names
+  that start with a dot are reserved and never hold nodes.
+- Material the user already knows well still gets a leaf; the tutor's
+  diagnostic will place them quickly. Do not pre-fill levels above 0.
+
+**Prerequisites.** List every node whose material the leaf uses, on an
+earlier sibling or anywhere else in the tree, unless it is already implied by
+a prerequisite of an ancestor or by another prerequisite you listed
+(prerequisites are transitive). A prerequisite on a branch applies to every
+leaf under it, so put it on the branch only when every leaf needs it.
+
+- Do not list a sibling merely because it comes first.
+- Order the tree so that prerequisites come earlier wherever that is
+  possible. Where two branches need each other, a prerequisite may point at a
+  later node, and `next` skips the leaf until that node is done.
+- A prerequisite may not be the node itself, an ancestor or a descendant, and
+  prerequisites may not form a cycle; `check` rejects those.
+- When the draft is written, `python3 tools/tree.py check --lint` lists
+  prerequisites that are already implied and those that point later. Remove
+  the first kind; keep the second only where it is deliberate.
+
+**Sources.** When a node follows a text, give it a `source:` field: the text
+and edition on the root or branch ("Dummit & Foote, Abstract Algebra, 3rd
+ed."), the chapter or sections on each node below ("§3.2"). The body then says
+what is in scope, not where it comes from.
+
+**Formal verification.** When a subject pairs mathematics with a proof
+assistant:
+
+- Formal-proof subskills start with the assistant's name, `Lean: prove ...`.
+  Put them in formalization leaves of their own, one or two per branch, each
+  with a prerequisite on the leaves whose results it formalizes and on the
+  node that teaches the assistant. The paper leaves then need no toolchain.
+- A subskill that forbids the library's proof names what is off limits:
+  ``(off limits: `Subgroup.card_subgroup_dvd_card`)``.
+- A result too long to formalize from nothing in one sitting is a skeleton
+  subskill, `Lean (skeleton): complete a given proof outline of ...`, or, when
+  it deserves a leaf to itself, a capstone leaf whose subskills are the steps.
+- A result out of reach is stated, not proved: "state ... precisely, with the
+  library's definitions", paired with one supporting lemma that is proved.
+- The root's scope names the shared project, the pinned library version and
+  the command that checks a file.
 
 ## 4. Get approval before writing
 
 Show the draft as an indented outline: every branch, every leaf with its
-subskills listed, and the session count. Ask for changes. Write nothing until
-the user approves.
+subskills listed, the number of leaves, and your estimate of the sessions it
+will take. Ask for changes. Write nothing until the user approves.
 
 ## 5. Write it
 
 For each node create `tree/<path>/node.md`:
 
-- Directory names are short kebab-case slugs of the title.
 - `id` is the slug path at the time of creation, joined with hyphens
   (`cpp-core-language-classes`). It must be unique across the whole tree and
   is never changed afterwards, even if the directory is later moved, so an
@@ -72,6 +128,51 @@ For each node create `tree/<path>/node.md`:
   deliberately left to another node.
 - Branches: a short summary in the body, no `status` or `subskills`.
 
-Then run `python3 tools/tree.py check`, fix anything it reports, and show the
-result of `python3 tools/tree.py list <root id>`. Tell the user they can start
-with `/learn`.
+Then:
+
+1. Run `python3 tools/tree.py check --lint`. Fix every problem, and every
+   lint line that is not deliberate.
+2. Show the result of `python3 tools/tree.py list <root id>`.
+3. Commit the data: `git -C tree add -A`, then
+   `git -C tree commit -m "feat: add <subject> plan"` (for a revision,
+   `fix: revise <subject> plan`). One commit, a title and no body. Do not
+   push; say that the commit is local.
+4. Tell the user they can start with `/learn <root id>`. A bare `/learn`
+   follows tree order, or the focus list if one is set; offer
+   `python3 tools/tree.py focus <root id> ...` if they want this subject in
+   the rotation.
+
+## Revising a plan
+
+What may change depends on whether sessions have happened. `python3
+tools/tree.py show <id>` reports a leaf's logs.
+
+**A leaf with no logs** may be changed freely: subskills reworded, added,
+removed or reordered, the leaf split, merged, moved or deleted.
+
+**A leaf with logs** keeps its evidence meaningful:
+
+- Subskills stay in place. Logs and notes refer to them by number, and each
+  log records the names as they stood. Reword a subskill to correct or
+  sharpen it; never repurpose its slot for something else. Add new subskills
+  at the end. `check` rejects a leaf with fewer subskills than its logs
+  recorded, and `check --lint` lists subskills reworded since the latest log.
+- Never write `level`, `last_tested`, `interval`, `unaided` or `status` by
+  hand, and never edit a log.
+- To retire the leaf, `python3 tools/tree.py mark <id> dropped`. It keeps its
+  logs and leaves `next`, `due` and progress. To replace it, drop it and
+  write new leaves.
+- To split it, keep the leaf with the subskills that stay and put the others,
+  as new subskills, in a new leaf. Their levels start again at 0; the tutor's
+  diagnostic will place them. Say this to the user before doing it.
+
+**Always:**
+
+- An id never changes and is never reused, even after its node is deleted.
+  Moving or renaming a directory, or retitling a node, keeps the id.
+- When a node is deleted or dropped, find what names it:
+  `grep -rn "<id>" tree --include=node.md`, and the focus list.
+- Extend a subtree without touching the ids, levels and logs of the nodes
+  already in it.
+- Show the user the change as a before-and-after outline and get approval
+  before writing, then finish with steps 1 to 3 of "Write it".
