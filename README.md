@@ -16,6 +16,7 @@ Requires Claude Code, and Python 3 with PyYAML.
 ```bash
 git clone https://github.com/fallblu/learn-tree.git
 cd learn-tree
+python3 -m pip install -r requirements.txt
 git clone <your data repository> tree
 ```
 
