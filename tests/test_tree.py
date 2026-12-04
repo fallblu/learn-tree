@@ -151,6 +151,31 @@ class TreeTest(unittest.TestCase):
             self.write(f"{folder}/node.md", "not a node")
         self.assertIn("OK: 5 nodes", self.ok("check"))
 
+    def test_lint_advises_without_failing(self):
+        self.assertNotIn("LINT", self.ok("check", "--lint"))
+        self.write("b/node.md", branch("b", 2).replace("order: 2", "order: 2\nprerequisites: [a]"))
+        self.write("b/one/node.md", leaf("b-one", 1, prereqs=["a-two"], levels=(0,) * 9))
+        self.write("c/node.md", branch("c", 3))
+        self.write("c/one/node.md", leaf("c-one", 1))
+        self.write("a/one/node.md", leaf("a-one", 1, prereqs=["c-one"]).replace(
+            "Skill 1: explain it", "Derive the quadratic formula by completing the square"))
+        self.ok("log", "a-one")
+        self.write("a/one/node.md", self.read("a/one/node.md").replace("Derive", "Prove"))
+        self.write("c/one/node.md", leaf("c-one", 1).replace(
+            "Skill 1: explain it", "Prove the quadratic formula by completing a square"))
+        out = self.ok("check", "--lint")
+        self.assertIn("tree/b/one/node.md: prerequisite a-two is already implied by a", out)
+        self.assertIn("tree/a/one/node.md: prerequisite c-one comes later in tree order", out)
+        self.assertIn("tree/b/one/node.md: 9 subskills", out)
+        self.assertIn("subskill 1 was 'Derive the quadratic", out)
+        self.assertIn("a-one #1 and c-one #1 read alike", out)
+        self.assertEqual(out.count("LINT"), 5)
+        self.assertNotIn("LINT", self.ok("check"))
+        self.write("c/one/node.md", leaf("c-one", 1, prereqs=["a-one"]))
+        out = self.fails("check", "--lint")
+        self.assertIn("form a cycle", out)
+        self.assertNotIn("LINT", out)
+
     # record and mark
 
     def test_record_sets_level_date_and_activates(self):

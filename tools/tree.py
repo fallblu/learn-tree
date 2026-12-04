@@ -12,7 +12,10 @@ Read:
   status [id] [--depth n]
                          dashboard: tree, totals, next session, reviews due,
                          slipped leaves, open logs, stale notes
-  check                  validate the tree; exit 1 on problems
+  check [--lint]         validate the tree; exit 1 on problems. --lint adds
+                         advice that is not an error: prerequisites already
+                         implied or pointing later, large leaves, subskills
+                         that read alike, subskills reworded since a log
 
 Write:
   record <id> <n> [level] [--unaided] [--date YYYY-MM-DD]
@@ -655,10 +658,113 @@ def collect_problems(roots, by_id, problems):
     return problems
 
 
+# --- lint -------------------------------------------------------------------
+
+LINT_SUBSKILLS = 8
+WORD = re.compile(r"\w+")
+COMMON_WORDS = frozenset("a an and are as at be by for from how in is it its of on or "
+                         "that the to two using when which why with without".split())
+
+
+def closures(needs):
+    """Leaf id -> every leaf it needs, directly or through other leaves."""
+    full = {}
+
+    def close(leaf):
+        if leaf not in full:
+            full[leaf] = set()  # cycles are reported by check; this just terminates
+            full[leaf] = set(needs.get(leaf, ())).union(
+                *(close(d) for d in needs.get(leaf, ())))
+        return full[leaf]
+
+    sys.setrecursionlimit(max(sys.getrecursionlimit(), 4 * len(needs) + 100))
+    for leaf in needs:
+        close(leaf)
+    return full
+
+
+def lint_prerequisites(roots, by_id):
+    out = []
+    order = {leaf.id: i for i, leaf in enumerate(l for r in roots for l in r.leaves())}
+    own = {n.id: {leaf.id for p in n.prereqs if p in by_id for leaf in by_id[p].leaves()}
+           for n in by_id.values()}
+    full = closures({i: own[i].union(*(own[a.id] for a in by_id[i].ancestors()))
+                     for i in own if by_id[i].is_leaf})
+
+    def covers(p):
+        leaves = {leaf.id for leaf in by_id[p].leaves()}
+        return leaves.union(*(full.get(leaf, set()) for leaf in leaves))
+
+    for node in by_id.values():
+        where = str(rel(node.path))
+        listed = [p for p in node.prereqs if p in by_id]
+        inherited = [p for a in node.ancestors() for p in a.prereqs if p in by_id]
+        for p in listed:
+            wanted = {leaf.id for leaf in by_id[p].leaves()}
+            by = next((q for q in inherited + [q for q in listed if q != p]
+                       if wanted <= covers(q) and (q in inherited or wanted != covers(q)
+                                                   or listed.index(q) < listed.index(p))),
+                      None)
+            if by:
+                out.append(f"{where}: prerequisite {p} is already implied by {by}")
+            first = min((order[l.id] for l in node.leaves() if l.id in order), default=None)
+            last = max((order[i] for i in wanted if i in order), default=None)
+            if None not in (first, last) and last > first:
+                out.append(f"{where}: prerequisite {p} comes later in tree order")
+    return out
+
+
+def lint_names(by_id):
+    """Subskills in different leaves that say nearly the same thing."""
+    names = [(n, i, s["name"]) for n in by_id.values() if n.is_leaf
+             for i, s in enumerate(n.subskills, 1) if isinstance(s, dict) and s.get("name")]
+    words = [frozenset(WORD.findall(name.lower())) - COMMON_WORDS for _, _, name in names]
+    index = {}
+    for k, w in enumerate(words):
+        for word in w:
+            index.setdefault(word, []).append(k)
+    out = []
+    for k, w in enumerate(words):
+        if len(w) < 4:
+            continue
+        # Any near-duplicate shares one of the three rarest words.
+        rare = sorted(w, key=lambda word: len(index[word]))[:3]
+        for j in sorted({j for word in rare for j in index[word] if j > k}):
+            if names[j][0] is not names[k][0] and len(w & words[j]) >= 0.8 * len(w | words[j]):
+                out.append(f"{names[k][0].id} #{names[k][1]} and {names[j][0].id} "
+                           f"#{names[j][1]} read alike: {names[k][2]!r}")
+    return out
+
+
+def collect_lint(roots, by_id):
+    """Things worth a look that are not errors."""
+    out = lint_prerequisites(roots, by_id)
+    for node in by_id.values():
+        if not node.is_leaf:
+            continue
+        where = str(rel(node.path))
+        if len(node.subskills) > LINT_SUBSKILLS:
+            out.append(f"{where}: {len(node.subskills)} subskills; more than "
+                       f"{LINT_SUBSKILLS} rarely fit one session")
+        logged = [(p, log_meta(p).get("subskills")) for p in session_logs(node)]
+        logged = [(p, names) for p, names in logged if names]
+        if logged:
+            log, before = logged[-1]
+            now = [s.get("name") for s in node.subskills if isinstance(s, dict)]
+            for i, (old, new) in enumerate(zip(before, now), 1):
+                if old != new:
+                    out.append(f"{where}: subskill {i} was {old!r} in {log.name}; "
+                               "reworded, or a different subskill?")
+    return out + lint_names(by_id)
+
+
 def cmd_check(args, roots, by_id, problems):
     problems = collect_problems(roots, by_id, problems)
     for p in problems:
         print("PROBLEM:", p)
+    if args.lint and not any("form a cycle" in p for p in problems):
+        for line in collect_lint(roots, by_id):
+            print("LINT:", line)
     if problems:
         sys.exit(1)
     print(f"OK: {len(by_id)} nodes")
@@ -890,7 +996,7 @@ def main():
     p = sub.add_parser("status")
     p.add_argument("id", nargs="?")
     p.add_argument("--depth", type=int)
-    sub.add_parser("check")
+    sub.add_parser("check").add_argument("--lint", action="store_true")
     sub.add_parser("hook")
     p = sub.add_parser("record")
     p.add_argument("id")
