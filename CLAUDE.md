@@ -1,15 +1,15 @@
-# Study tree
+# Learn tree
 
-This repository is a personal record of everything studied, being studied, or
+This repository is a personal record of everything learned, being learned, or
 planned, organized as one tree of topics under `tree/`. Three project skills
-work on it: `/study-plan` (lay out a curriculum), `/study` (run one tutoring
-session and record the result) and `/study-status` (show progress).
+work on it: `/learn-plan` (lay out a curriculum), `/learn` (run one tutoring
+session and record the result) and `/learn-status` (show progress).
 
 ## Two repositories
 
 This repository holds the tooling and is public. `tree/` is ignored here and is
 its own git repository with a private remote, because it holds personal
-progress and session logs. Commit study data from inside `tree/`; never add
+progress and session logs. Commit learning data from inside `tree/`; never add
 anything under `tree/` to this repository.
 
 ## Layout
@@ -53,7 +53,7 @@ subskills:                      # 4-10 per leaf
 ## Session logs
 
 `sessions/YYYY-MM-DD.md` inside a leaf (add `-2`, `-3` for more on one day).
-Append-only: never edit an old log. Format is defined in the `/study` skill.
+Append-only: never edit an old log. Format is defined in the `/learn` skill.
 
 ## notes.md
 

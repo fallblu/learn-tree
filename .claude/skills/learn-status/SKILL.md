@@ -1,10 +1,10 @@
 ---
-name: study-status
-description: Show where the study tree stands - the whole tree or one subtree with rolled-up progress, the next session, subskills due for review, and notes that are out of date. Use when the user asks for study status, progress, an overview of the tree, or what to study next, e.g. "/study-status", "/study-status cpp", "how far am I through C++?".
+name: learn-status
+description: Show where the learn tree stands - the whole tree or one subtree with rolled-up progress, the next session, subskills due for review, and notes that are out of date. Use when the user asks for learning status, progress, an overview of the tree, or what to learn next, e.g. "/learn-status", "/learn-status cpp", "how far am I through C++?".
 argument-hint: "[node id or topic name; omit for the whole tree]"
 ---
 
-# Study status
+# Learn status
 
 Read-only. Do not change any file under `tree/`.
 
@@ -21,12 +21,12 @@ Read-only. Do not change any file under `tree/`.
 
 4. Below it, in a few short lines:
    - leaves done / active / planned, and sessions logged;
-   - the next session, by title, and that `/study` starts it;
-   - reviews due: how many, and the most overdue few by title. `/study` works
+   - the next session, by title, and that `/learn` starts it;
+   - reviews due: how many, and the most overdue few by title. `/learn` works
      these in automatically, so do not offer to quiz them here;
    - leaves whose notes are out of date, if any, with an offer to run the
      scribe on them;
-   - if `tree/` has uncommitted changes, say how many files, since study data
+   - if `tree/` has uncommitted changes, say how many files, since learning data
      is only backed up once committed and pushed from inside `tree/`.
 
    Leave out any line that has nothing to report.

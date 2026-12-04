@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Query the study tree under tree/. See CLAUDE.md for the node format.
+"""Query the learn tree under tree/. See CLAUDE.md for the node format.
 
 Commands:
   list [id]              print the tree (or one subtree) with status and progress
-  next                   print the next leaf to study
+  next                   print the next leaf to learn
   show <id>              print one node's details and its ancestors
   due [--exclude id] [--limit n]
                          subskills due for spaced review, most overdue first
@@ -154,7 +154,7 @@ def find(by_id, node_id):
 def cmd_list(args, roots, by_id):
     tops = [find(by_id, args.id)] if args.id else roots
     if not tops:
-        print("The tree is empty. Plan a topic with /study-plan.")
+        print("The tree is empty. Plan a topic with /learn-plan.")
     for n in tops:
         print_tree(n)
 
@@ -165,7 +165,7 @@ def cmd_next(args, roots, by_id, leaves=None):
     open_leaves = [n for n in leaves if n.status() != "done"]
     ready = [n for n in open_leaves if prereqs_met(n, by_id)]
     if not open_leaves:
-        print("Nothing left to study: every leaf is done (or the tree is empty).")
+        print("Nothing left to learn: every leaf is done (or the tree is empty).")
     elif not ready:
         print("No leaf has its prerequisites met. Blocked leaves:")
         for n in open_leaves:
@@ -246,7 +246,7 @@ def notes_stale(node):
 def cmd_status(args, roots, by_id):
     tops = [find(by_id, args.id)] if args.id else roots
     if not tops:
-        print("The tree is empty. Plan a topic with /study-plan.")
+        print("The tree is empty. Plan a topic with /learn-plan.")
         return
     for n in tops:
         print_tree(n)

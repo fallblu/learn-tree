@@ -1,12 +1,12 @@
 ---
-name: study
-description: Run one Socratic tutoring session on a node of the study tree, resuming from recorded progress and writing the results back to tree/ afterwards. Use when the user wants to study, continue studying, or have a session on a planned topic, e.g. "/study", "/study classes", "let's do the next session".
+name: learn
+description: Run one Socratic tutoring session on a node of the learn tree, resuming from recorded progress and writing the results back to tree/ afterwards. Use when the user wants to learn, continue learning, or have a session on a planned topic, e.g. "/learn", "/learn classes", "let's do the next session".
 argument-hint: "[node id or topic name; omit for the next planned session]"
 ---
 
-# Study session
+# Learning session
 
-One session on one leaf of the study tree. The teaching itself follows the
+One session on one leaf of the learn tree. The teaching itself follows the
 `socratic-tutor` skill; this skill supplies its starting state from disk and
 records the outcome. Node and log formats are in `CLAUDE.md`.
 
@@ -16,7 +16,7 @@ records the outcome. Node and log formats are in `CLAUDE.md`.
 - Argument `$ARGUMENTS`: treat it as an id; if that fails, run
   `python3 tools/tree.py list` and match it against titles. Ask if ambiguous.
 - If the match is a branch, use the first unfinished leaf under it.
-- If the tree has no fitting node, offer `/study-plan` instead of improvising.
+- If the tree has no fitting node, offer `/learn-plan` instead of improvising.
 
 Run `python3 tools/tree.py show <id>`. If a prerequisite is not done, say so and
 let the user decide whether to continue or switch.

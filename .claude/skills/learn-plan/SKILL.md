@@ -1,12 +1,12 @@
 ---
-name: study-plan
-description: Plan a curriculum for a subject too broad for one tutoring session by splitting it into a tree of session-sized topics under tree/. Use when the user wants to plan, map out, or add a subject or topic to the study tree, e.g. "plan C++ core language", "add Rust to my study tree".
+name: learn-plan
+description: Plan a curriculum for a subject too broad for one tutoring session by splitting it into a tree of session-sized topics under tree/. Use when the user wants to plan, map out, or add a subject or topic to the learn tree, e.g. "plan C++ core language", "add Rust to my learn tree".
 argument-hint: <subject or topic>
 ---
 
-# Study plan
+# Learn plan
 
-Turn the subject in `$ARGUMENTS` into nodes in the study tree. The node format
+Turn the subject in `$ARGUMENTS` into nodes in the learn tree. The node format
 and layout are in `CLAUDE.md`; follow them exactly. If no subject was given, ask
 for one.
 
@@ -68,4 +68,4 @@ For each node create `tree/<path>/node.md`:
 
 Then run `python3 tools/tree.py check`, fix anything it reports, and show the
 result of `python3 tools/tree.py list <root id>`. Tell the user they can start
-with `/study`.
+with `/learn`.
