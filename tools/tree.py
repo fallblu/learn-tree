@@ -20,7 +20,8 @@ Write:
                          back or records a test made on another day.
   mark <id> <status>     set a leaf's status (planned | active | done)
   log <id> [--kind session|review]
-                         create today's log for a leaf and print its path
+                         create today's log for a leaf and print its path; a
+                         review log already open today is printed again
   close <id>             mark the leaf's open logs as closed
 
 The tree is read from tree/ next to this script, or from $LEARN_TREE.
@@ -662,11 +663,21 @@ def cmd_mark(args, roots, by_id):
 
 def cmd_log(args, roots, by_id):
     node = find_leaf(by_id, args.id)
-    for p in open_logs(node):
-        if log_meta(p).get("kind") == args.kind:
-            sys.exit(f"an open {args.kind} log already exists: {rel(p)}\n"
-                     f"append to it, or close it with `tools/tree.py close {node.id}`")
     today = datetime.date.today().isoformat()
+    for p in open_logs(node):
+        if log_meta(p).get("kind") != args.kind:
+            continue
+        if args.kind == "session":
+            sys.exit(f"an open session log already exists: {rel(p)}\n"
+                     f"append to it, or close it with `tools/tree.py close {node.id}`")
+        # A review log is a few lines written from another session. One left
+        # open today is this session's and is used again; an older one was
+        # abandoned and is closed, so it cannot block reviews of the leaf.
+        if p.stem[:10] == today:
+            print(rel(p))
+            return
+        close_log(p)
+        print(f"closed a review log left open earlier: {rel(p)}", file=sys.stderr)
     sessions = node.dir / "sessions"
     sessions.mkdir(exist_ok=True)
     path, n = sessions / f"{today}.md", 1
@@ -683,13 +694,17 @@ def cmd_log(args, roots, by_id):
     print(rel(path))
 
 
+def close_log(path):
+    lines, end = frontmatter_lines(path)
+    set_key(lines, 1, end, 0, "state", "closed")
+    write_checked(path, lines)
+
+
 def cmd_close(args, roots, by_id):
     node = find_leaf(by_id, args.id)
     logs = open_logs(node)
     for p in logs:
-        lines, end = frontmatter_lines(p)
-        set_key(lines, 1, end, 0, "state", "closed")
-        write_checked(p, lines)
+        close_log(p)
         print("closed:", rel(p))
     if not logs:
         print(f"{node.id} has no open logs")

@@ -283,6 +283,17 @@ class TreeTest(unittest.TestCase):
         self.assertIn("session 2,", self.read_new_log())
         self.ok("check")
 
+    def test_review_log_is_reused_today_and_closed_when_stale(self):
+        first = self.ok("log", "a-one", "--kind", "review").strip()
+        self.assertEqual(self.ok("log", "a-one", "--kind", "review").strip(), first)
+        self.write("b/one/sessions/2026-01-05.md",
+                   "---\nnode: b-one\ndate: 2026-01-05\nkind: review\nstate: open\n---\n")
+        result = self.run_tool("log", "b-one", "--kind", "review")
+        self.assertEqual(result.stdout.strip(), f"tree/b/one/sessions/{TODAY}.md")
+        self.assertIn("left open earlier", result.stderr)
+        self.assertIn("state: closed", self.read("b/one/sessions/2026-01-05.md"))
+        self.ok("check")
+
     def read_new_log(self):
         return (self.tree.parent / self.ok("log", "a-one").strip()).read_text()
 
