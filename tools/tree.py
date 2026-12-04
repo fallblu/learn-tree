@@ -76,6 +76,12 @@ def rel(path):
     return path.relative_to(BASE)
 
 
+def current_date():
+    """The current date; $LEARN_TODAY (YYYY-MM-DD) replaces it, for the tests."""
+    fixed = os.environ.get("LEARN_TODAY")
+    return datetime.date.fromisoformat(fixed) if fixed else datetime.date.today()
+
+
 class Node:
     def __init__(self, path, meta, body):
         self.path = path
@@ -484,7 +490,7 @@ def cmd_show(args, roots, by_id):
 def cmd_due(args, roots, by_id):
     tops = [find(by_id, args.under)] if args.under else roots
     leaves = [l for r in tops for l in r.leaves() if l.id != args.exclude]
-    rows = due_rows(leaves, datetime.date.today())
+    rows = due_rows(leaves, current_date())
     if args.prefer:
         near = {leaf.id for leaf in find(by_id, args.prefer).leaves()}
         rows.sort(key=lambda r: (not r[0], r[2].id not in near))  # stable: keeps overdue order
@@ -519,7 +525,7 @@ def cmd_status(args, roots, by_id):
     print("\nNext up" + (f" (focus: {', '.join(focus)}):" if focus and not args.id else ":"))
     cmd_next(args, roots, by_id)
 
-    rows = due_rows(leaves, datetime.date.today())
+    rows = due_rows(leaves, current_date())
     print(f"\nDue for review: {len(rows) or 'nothing'}")
     for slipped, overdue, node, i, s, _ in rows[:10]:
         print(f"  {overdue:>3}d overdue  level {s.get('level', 0)}  {s.get('name')}  "
@@ -562,7 +568,7 @@ def collect_problems(roots, by_id, problems):
     focus, bad = load_focus()
     problems += [bad] if bad else [f"{rel(FOCUS)}: unknown node {i!r}"
                                    for i in focus if i not in by_id]
-    today = datetime.date.today()
+    today = current_date()
     nested = False
     for node in by_id.values():
         where = str(rel(node.path))
@@ -850,9 +856,9 @@ def cmd_record(args, roots, by_id):
     sub = node.subskills[args.n - 1]
     old = sub.get("level", 0)
     new = old if args.level is None else args.level
-    today = datetime.date.today().isoformat()
+    today = current_date().isoformat()
     if args.date:
-        if not as_date(args.date) or as_date(args.date) > datetime.date.today():
+        if not as_date(args.date) or as_date(args.date) > current_date():
             sys.exit("--date must be YYYY-MM-DD and not in the future")
         today = args.date
     before = sub.get("last_tested") or "never"
@@ -925,7 +931,7 @@ def cmd_mark(args, roots, by_id):
 
 def cmd_log(args, roots, by_id):
     node = find_leaf(by_id, args.id)
-    today = datetime.date.today().isoformat()
+    today = current_date().isoformat()
     for p in open_logs(node):
         if log_meta(p).get("kind") != args.kind:
             continue
@@ -962,7 +968,7 @@ def cmd_log(args, roots, by_id):
 
 
 def clock():
-    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    return f"{current_date()} {datetime.datetime.now():%H:%M}"
 
 
 def close_log(path):

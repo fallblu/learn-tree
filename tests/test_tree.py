@@ -59,7 +59,8 @@ class TreeTest(unittest.TestCase):
     def run_tool(self, *args, stdin=None):
         return subprocess.run([sys.executable, str(SCRIPT), *args], input=stdin,
                               capture_output=True, text=True,
-                              env={**os.environ, "LEARN_TREE": str(self.tree)})
+                              env={**os.environ, "LEARN_TREE": str(self.tree),
+                                   "LEARN_TODAY": TODAY.isoformat()})
 
     def ok(self, *args):
         result = self.run_tool(*args)
