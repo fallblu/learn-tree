@@ -5,6 +5,13 @@ planned, organized as one tree of topics under `tree/`. Two project skills work
 on it: `/study-plan` (lay out a curriculum) and `/study` (run one tutoring
 session and record the result).
 
+## Two repositories
+
+This repository holds the tooling and is public. `tree/` is ignored here and is
+its own git repository with a private remote, because it holds personal
+progress and session logs. Commit study data from inside `tree/`; never add
+anything under `tree/` to this repository.
+
 ## Layout
 
 Every topic is a directory containing a `node.md`. Nesting directories nests
