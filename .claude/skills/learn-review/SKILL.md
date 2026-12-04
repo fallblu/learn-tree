@@ -27,29 +27,35 @@ Tell the user how many questions are coming and that they can stop at any time.
 
 ## 2. Ask
 
-Invoke the `tutor` skill and use only its "Levels" section, step 1 of its
-"Opening", and the question rules of its "Teaching loop".
+Invoke the `tutor` skill and use only its "Levels" and "Reviews" sections and
+the question rules of its "Teaching loop". "Reviews" says what a review
+question looks like for each kind of subskill, including proofs and formal
+proofs, and what a pass and a fail do to the level; the same rule applies to
+the reviews that open a `/learn` session.
 
 - One question per item, unaided, one at a time. Before the first question on
-  a leaf, read the "To re-test" section of its `notes.md` if it has one and
-  prefer a question that hits what is listed there.
-- Pass: the level holds. A pass never raises a level here, except that a
-  level-3 subskill passing unaided has its second, delayed check and goes
-  to 4.
-- Fail: lower the level by the tutor's rule, give the correct answer in a
-  sentence or two, and move on. Do not start teaching. If one leaf fails two
-  or more items, suggest `/learn <id>` for it afterwards.
+  a leaf, run `python3 tools/tree.py show <leaf id>` for the subskill's
+  unaided checks so far, and read the "To re-test" section of the leaf's
+  `notes.md` if it has one; prefer a question that hits what is listed there.
+- After a fail, move on. Do not start teaching. If one leaf fails two or more
+  items, suggest `/learn <id>` for it afterwards.
 
 ## 3. Record as you go
 
 After each answer:
 
-- `python3 tools/tree.py record <leaf id> <subskill number> [new level]`,
-  omitting the level when it held.
+- Pass: `python3 tools/tree.py record <leaf id> <subskill number> --unaided`.
+  For a subskill at 3, read the output: when it reports two unaided checks in
+  a row, run it again with level 4. A pass lengthens the wait before the
+  subskill is due again.
+- Fail: `python3 tools/tree.py record <leaf id> <subskill number> <lower
+  level>`, without `--unaided`.
 - The first time a leaf comes up, `python3 tools/tree.py log <leaf id> --kind
-  review`. Append each exchange under `## Covered`: the question, the user's
-  answer in their own words, pass or fail, and any level change with the
-  evidence.
+  review`. It prints the log's path; a review log left open on that leaf by
+  an interrupted session is closed first, and one opened earlier today is
+  used again. Append each exchange under `## Covered`: the question, the
+  user's answer in their own words, pass or fail, and any level change with
+  the evidence.
 
 ## 4. Close
 
