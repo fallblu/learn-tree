@@ -71,8 +71,11 @@ Close when the items run out or the user stops. Then:
 1. `python3 tools/tree.py close <leaf id>` for every leaf reviewed.
 2. `python3 tools/tree.py check`.
 3. Run the `scribe` agent once with the ids of every leaf reviewed.
-4. `git -C tree add -A`, then `git -C tree commit -m "feat: log review"`. Do
-   not push; say that the commit is local.
+4. Run `git -C tree status --short` and add only what the review wrote: the
+   directory of each leaf reviewed and each `notes.md` the scribe rewrote,
+   with `git -C tree add <paths>`. If anything else is changed or untracked,
+   leave it out and say so. Then `git -C tree commit -m "feat: log review"`.
+   Do not push; say that the commit is local.
 5. Report in a few lines: how many passed, which levels moved, which leaves
    have slipped, and how many items are still due.
 

@@ -139,11 +139,14 @@ Close when the final assessment is passed, when the user says "save state",
    anything it reports as contradictory, too thin, or a level change the
    evidence does not support. If a log of yours was the cause, write a
    corrected follow-up log (never edit a closed one) and re-run it.
-6. Commit the data: `git -C tree add -A`, then
-   `git -C tree commit -m "feat: log session on <leaf title>"`. One commit, a
-   title and no body. When the title contains `"`, `$` or a backtick, put the
-   message in single quotes instead. Do not push; say that the commit is
-   local.
+6. Commit the data. Run `git -C tree status --short` and add only what this
+   session wrote: `git -C tree add <leaf dir>`, the directory of each leaf
+   reviewed, and each `notes.md` the scribe rewrote. If anything else is
+   changed or untracked (a plan edit, a review file), leave it out and say
+   so. Then `git -C tree commit -m "feat: log session on <leaf title>"`.
+   One commit, a title and no body. When the title contains `"`, `$` or a
+   backtick, put the message in single quotes instead. Do not push; say that
+   the commit is local.
 7. Show `python3 tools/tree.py list <root id> --depth 2` and name the next
    session (`python3 tools/tree.py next`).
 

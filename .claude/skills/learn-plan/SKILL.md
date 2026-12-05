@@ -152,7 +152,10 @@ Then:
    (the root, for a new plan). Fix what it found, or tell the user which
    findings you are leaving and why; then run the check again.
 3. Show the result of `python3 tools/tree.py list <root id>`.
-4. Commit the data: `git -C tree add -A`, then
+4. Commit the data. Run `git -C tree status --short` and add only the nodes
+   this plan wrote or changed, and `focus.yaml` if it changed:
+   `git -C tree add <paths>`. If anything else is changed or untracked (a
+   session's work, a review file), leave it out and say so. Then
    `git -C tree commit -m "feat: add <subject> plan"` (for a revision,
    `fix: revise <subject> plan`). One commit, a title and no body. Do not
    push; say that the commit is local.
