@@ -129,10 +129,11 @@ will take. Ask for changes. Write nothing until the user approves.
 
 For each node create `tree/<path>/node.md`:
 
-- `id` is the slug path at the time of creation, joined with hyphens
-  (`cpp-core-language-classes`). It must be unique across the whole tree and
-  is never changed afterwards, even if the directory is later moved, so an
-  existing node's id may not match its path. Leave those alone.
+- `id` is the slug path, joined with hyphens
+  (`cpp-core-language-classes-and-ownership-classes`). It must be unique
+  across the whole tree. It is frozen by the first log or recorded level of
+  the node or of any leaf under it; an existing node's id may therefore not
+  match its path. Leave those alone.
 - Leaves: `status: planned`, every subskill `level: 0`, `last_tested: null`,
   and a two or three sentence scope in the body saying what is in and what is
   deliberately left to another node.
@@ -178,8 +179,14 @@ removed or reordered, the leaf split, merged, moved or deleted.
 
 **Always:**
 
-- An id never changes and is never reused, even after its node is deleted.
-  Moving or renaming a directory, or retitling a node, keeps the id.
+- An id is never reused, even after its node is deleted, and never changes
+  once the node or a leaf under it has a log or a recorded level. Until then,
+  a node that is moved, or retitled so that its id says the wrong thing, gets
+  the id of its new path: `python3 tools/tree.py reid <old id> <new id>`
+  renames it and the nodes under it, rewrites every prerequisite and the
+  focus list, and renames the directory. The tool refuses when the id is
+  frozen; then moving or renaming a directory, or retitling, keeps the id.
+  `check --lint` lists ids that do not match their paths.
 - When a node is deleted or dropped, find what names it:
   `grep -rn "<id>" tree --include=node.md`, and the focus list.
 - Extend a subtree without touching the ids, levels and logs of the nodes

@@ -63,7 +63,8 @@ python3 tools/tree.py status
 
 `tools/tree.py` also has `list`, `next`, `show <id>`, `due`, `check` and
 `focus`, and the commands the skills use to write progress: `record`, `mark`,
-`log` and `close`. Ids are long; any command takes a unique ending of one
+`log` and `close`, and `reid` to rename a node that has no history yet. Ids
+are long; any command takes a unique ending of one
 (`show move-semantics`) or a title, and lists the candidates when that is
 ambiguous. `check --lint` adds advice on a plan: prerequisites that are
 already implied, oversized leaves, subskills that repeat each other. Its tests

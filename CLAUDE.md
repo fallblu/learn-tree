@@ -87,6 +87,9 @@ subskills:                      # 4-10 per leaf
 - `level`, `last_tested`, `unaided`, `interval` and `status` are written with
   `tools/tree.py record` and `mark`, never by hand. `unaided` and `interval`
   appear only when they carry information.
+- `off_limits` lists the library declarations a formal proof of the subskill
+  may not use. It is written by hand, kept out of the subskill's name, and
+  may be extended at any time.
 - Level 4 and above take two unaided checks in a row; `record` refuses them
   otherwise.
 - A done leaf stays done if a later review drops a subskill below target. It
@@ -241,8 +244,9 @@ Read: `list [id] [--depth n]`, `next [id]`, `show <id>`,
 `status [id] [--depth n]`, `check [--lint]`, `focus`.
 Write: `record <id> <n> [level] [--unaided] [--date d]`, `mark <id> <status>`,
 `log <id> [--kind session|review]`, `close <id>`, `focus <id>...`,
-`focus --clear`.
+`focus --clear`, `reid <old id> <new id>`.
 Use it instead of reading or editing the tree by hand. `check --lint` adds
 advice that is not an error: prerequisites already implied or pointing later,
-leaves above eight subskills, subskills that read alike, and subskills
-reworded since a log. Tests: `python3 -m unittest discover tests`.
+leaves above eight subskills, subskill names over 200 characters, subskills
+that read alike, subskills reworded since a log, and ids that do not match
+their paths. Tests: `python3 -m unittest discover tests`.
