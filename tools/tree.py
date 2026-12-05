@@ -1117,6 +1117,9 @@ def cmd_record(args, roots, by_id):
             sys.exit("--date must be YYYY-MM-DD and not in the future")
         today = args.date
     before = sub.get("last_tested") or "never"
+    if args.unaided and new < old:
+        sys.exit(f"--unaided records a check that passed, and level {old} -> {new} "
+                 "records one that failed; record it without --unaided.")
     # Unaided checks in a row. A check that failed or needed help ends the
     # run. A subskill already at 4 has made its two.
     run = UNAIDED_FOR_INDEPENDENT if old >= 4 else sub.get("unaided") or 0

@@ -268,6 +268,14 @@ class TreeTest(unittest.TestCase):
         self.ok("record", "a-one", "1", "5", "--unaided")
         self.ok("check")
 
+    def test_a_lower_level_cannot_be_recorded_as_unaided(self):
+        self.write("a/one/node.md", leaf("a-one", 1, "active", (3, 3, 3, 3), ago(10)))
+        self.assertIn("record it without --unaided",
+                      self.fails("record", "a-one", "1", "2", "--unaided"))
+        self.ok("record", "a-one", "1", "2")
+        # A failed check does not count towards level 4.
+        self.fails("record", "a-one", "1", "4", "--unaided")
+
     def test_record_inserts_missing_keys(self):
         text = leaf("a-one", 1).replace("    level: 0\n    last_tested: null\n", "", 1)
         self.write("a/one/node.md", text)
