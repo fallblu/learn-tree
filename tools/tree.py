@@ -1033,12 +1033,9 @@ def guard_problems(tool_input):
         return []          # the check after the write reports a file it cannot read
     if old is not None and before is None:
         # The file on disk cannot be read, most likely broken by an earlier
-        # edit: judge the repair against the last committed copy, and let it
-        # through when there is none to judge it by.
-        committed = committed_text(path)
-        before = text_meta(committed) if committed is not None else None
-        if before is None:
-            return []
+        # edit: judge the repair against the last committed copy, or against
+        # the starting values when there is none.
+        before = text_meta(committed_text(path) or "")
     before = before or {}
     out = []
     status = after.get("status")

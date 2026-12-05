@@ -661,9 +661,10 @@ class TreeTest(unittest.TestCase):
         result = self.guard(node, content=good.replace("    level: 3", "    level: 4"))
         self.assertEqual(result.returncode, 2)
         self.assertIn("subskill 1 level 3 -> 4", result.stderr)
-        # Outside git there is nothing to judge by, so the repair goes through.
+        # Without a committed copy the repair is held to the starting values.
         subprocess.run(["rm", "-rf", str(self.tree / ".git")], check=True)
-        self.assertEqual(self.guard(node, content=good).returncode, 0)
+        self.assertEqual(self.guard(node, content=good).returncode, 2)
+        self.assertEqual(self.guard(node, content=leaf("a-one", 1)).returncode, 0)
 
     def test_guard_ignores_other_files_and_bad_input(self):
         self.assertEqual(self.guard(self.tree.parent / "node.md", content="x").returncode, 0)
