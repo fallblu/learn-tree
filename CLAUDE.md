@@ -97,7 +97,9 @@ A subskill at level 3 or above, or in a done leaf, comes up for review. The
 first wait is set by its level: 7 days at 3, 21 at 4, 60 at 5. Each review it
 passes doubles the wait it has just survived, up to a year, and the result is
 stored as `interval`. A review that lowers the level starts again from the
-first wait for the new level.
+first wait for the new level. Time spent below level 3, while the subskill is
+still being learned, is not a wait survived: reaching level 3 starts at the
+first wait whatever the gap.
 
 ## Focus
 

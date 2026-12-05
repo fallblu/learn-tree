@@ -224,6 +224,18 @@ class TreeTest(unittest.TestCase):
         self.write("a/one/node.md", text.replace("interval: 300", "interval: soon"))
         self.assertIn("interval must be a number of days", self.fails("check"))
 
+    def test_time_spent_still_learning_does_not_stretch_the_interval(self):
+        # Level 1 months ago, then level 3: the first wait for 3, not double the gap.
+        self.write("a/one/node.md", leaf("a-one", 1, "active", (1, 2, 0, 0), ago(150)))
+        self.assertIn("next review in 7 days",
+                      self.ok("record", "a-one", "1", "3", "--unaided"))
+        # A level 2 that holds over a gap stores no interval to carry into 3.
+        self.ok("record", "a-one", "2")
+        self.assertNotIn("interval", self.read("a/one/node.md"))
+        self.assertIn("next review in 7 days",
+                      self.ok("record", "a-one", "2", "3", "--unaided"))
+        self.assertNotIn("interval", self.read("a/one/node.md"))
+
     def test_level_four_takes_two_unaided_checks_in_a_row(self):
         self.assertIn("needs 2 unaided checks", self.fails("record", "a-one", "1", "4"))
         self.assertIn("needs 2 unaided", self.fails("record", "a-one", "1", "4", "--unaided"))

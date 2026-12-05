@@ -228,14 +228,21 @@ def review_days(sub):
     return sub.get("interval") or REVIEW_DAYS.get(sub.get("level", 0), 7)
 
 
-def next_interval(sub, new_level, tested):
+def in_review(level, done):
+    """Whether a subskill at this level is reviewed rather than still learned."""
+    return done or level >= REVIEW_FROM_LEVEL
+
+
+def next_interval(sub, new_level, tested, done=False):
     """The wait after a test on date `tested` that left the level at
-    `new_level`. A lowered level starts again from the first interval. A level
-    that held or rose waits twice as long as the gap just survived, and never
-    less than before."""
+    `new_level`. A level that held or rose, on a subskill that was already in
+    review, waits twice as long as the gap just survived, and never less than
+    before. Otherwise the wait starts again from the first interval: a lowered
+    level, and time spent still learning, earn nothing."""
     first = REVIEW_DAYS[new_level]
+    old = sub.get("level", 0)
     before = as_date(sub.get("last_tested"))
-    if new_level < sub.get("level", 0) or not before:
+    if new_level < old or not before or not in_review(old, done):
         return first
     survived = (tested - before).days
     return max(first, sub.get("interval") or 0, min(MAX_REVIEW_DAYS, 2 * survived))
@@ -884,12 +891,14 @@ def cmd_record(args, roots, by_id):
         stop += 1
     while not lines[stop - 1].strip():
         stop -= 1
-    days = next_interval(sub, new, as_date(today))
+    done = node.status() == "done"
+    days = next_interval(sub, new, as_date(today), done)
     added = set_key(lines, start + 1, stop, dash + 2, "level", new)
     added += set_key(lines, start + 1, stop + added, dash + 2, "last_tested", today)
-    # Stored only once it differs from the first interval for the level.
+    # Stored only for a subskill in review, once it differs from the first
+    # interval for the level.
     added += set_key(lines, start + 1, stop + added, dash + 2, "interval",
-                     days if days != REVIEW_DAYS[new] else None)
+                     days if days != REVIEW_DAYS[new] and in_review(new, done) else None)
     # Kept only while it still decides something: below level 4.
     added += set_key(lines, start + 1, stop + added, dash + 2, "unaided",
                      run if run and new < 4 else None)
