@@ -236,6 +236,14 @@ class TreeTest(unittest.TestCase):
                       self.ok("record", "a-one", "2", "3", "--unaided"))
         self.assertNotIn("interval", self.read("a/one/node.md"))
 
+    def test_a_slipped_subskill_back_at_three_starts_from_the_first_wait(self):
+        # Done leaf, subskill slipped to 2 a hundred days ago: the gap it failed
+        # over is not a wait survived.
+        self.write("b/one/node.md", leaf("b-one", 1, "done", (2, 4, 4, 4), ago(100)))
+        self.assertIn("next review in 7 days",
+                      self.ok("record", "b-one", "1", "3", "--unaided"))
+        self.assertNotIn("interval", self.read("b/one/node.md"))
+
     def test_a_check_that_needed_help_does_not_stretch_the_interval(self):
         self.write("a/one/node.md", leaf("a-one", 1, "active", (3, 3, 3, 3), ago(30)))
         self.assertIn("next review in 7 days", self.ok("record", "a-one", "1"))
@@ -258,6 +266,24 @@ class TreeTest(unittest.TestCase):
         # At 4, a check without --unaided cannot hold the level.
         self.fails("record", "a-one", "1")
         self.ok("record", "a-one", "1", "5", "--unaided")
+        self.ok("check")
+
+    def test_a_lower_level_cannot_be_recorded_as_unaided(self):
+        self.write("a/one/node.md", leaf("a-one", 1, "active", (3, 3, 3, 3), ago(10)))
+        self.assertIn("record it without --unaided",
+                      self.fails("record", "a-one", "1", "2", "--unaided"))
+        self.ok("record", "a-one", "1", "2")
+        # A failed check does not count towards level 4.
+        self.fails("record", "a-one", "1", "4", "--unaided")
+
+    def test_level_five_can_be_lowered_to_four(self):
+        self.write("a/one/node.md", leaf("a-one", 1, "active", (5, 3, 3, 3), ago(10)))
+        self.assertIn("record it without --unaided",
+                      self.fails("record", "a-one", "1", "4", "--unaided"))
+        self.assertIn("5 -> 4", self.ok("record", "a-one", "1", "4"))
+        self.assertNotIn("unaided", self.read("a/one/node.md"))
+        # Holding 4 still takes an unaided check.
+        self.fails("record", "a-one", "1")
         self.ok("check")
 
     def test_record_inserts_missing_keys(self):
@@ -623,12 +649,46 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(self.guard(node, content=leaf("a-three", 3, "active")).returncode, 2)
         self.assertEqual(self.guard(node, content=leaf("a-three", 3, levels=(1, 0))).returncode, 2)
 
+    def test_guard_judges_the_repair_of_an_unreadable_node_by_its_last_commit(self):
+        node = self.tree / "a/one/node.md"
+        good = leaf("a-one", 1, "active", (3, 2, 0, 0), ago(1))
+        self.write("a/one/node.md", good)
+        git = ["git", "-C", str(self.tree), "-c", "user.name=t", "-c", "user.email=t@t"]
+        for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "x"]):
+            subprocess.run(git + args, check=True, capture_output=True)
+        self.write("a/one/node.md", good.replace("order: 1", "order: [1"))
+        self.assertEqual(self.guard(node, content=good).returncode, 0)
+        result = self.guard(node, content=good.replace("    level: 3", "    level: 4"))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("subskill 1 level 3 -> 4", result.stderr)
+        # Without a committed copy the repair is held to the starting values.
+        subprocess.run(["rm", "-rf", str(self.tree / ".git")], check=True)
+        self.assertEqual(self.guard(node, content=good).returncode, 2)
+        self.assertEqual(self.guard(node, content=leaf("a-one", 1)).returncode, 0)
+
+    def test_guard_finds_the_last_commit_when_the_tree_is_inside_a_repository(self):
+        node = self.tree / "a/one/node.md"
+        good = leaf("a-one", 1, "active", (3, 2, 0, 0), ago(1))
+        self.write("a/one/node.md", good)
+        git = ["git", "-C", str(self.tree.parent), "-c", "user.name=t", "-c", "user.email=t@t"]
+        for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "x"]):
+            subprocess.run(git + args, check=True, capture_output=True)
+        self.write("a/one/node.md", good.replace("order: 1", "order: [1"))
+        self.assertEqual(self.guard(node, content=good).returncode, 0)
+
+    def test_guard_refuses_a_write_that_leaves_a_node_unreadable(self):
+        node = self.tree / "a/one/node.md"
+        result = self.guard(node, old_string="order: 1", new_string="order: [1")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unreadable", result.stderr)
+        self.assertEqual(self.guard(node, content="unparseable").returncode, 2)
+        self.assertEqual(self.guard(self.tree / "a/three/node.md", content="x").returncode, 2)
+
     def test_guard_ignores_other_files_and_bad_input(self):
         self.assertEqual(self.guard(self.tree.parent / "node.md", content="x").returncode, 0)
         self.assertEqual(self.guard(self.tree / "a/one/notes.md", content="x").returncode, 0)
         self.assertEqual(self.guard(self.tree / "a/one/work/node.md",
                                     content=leaf("w", 1, "done")).returncode, 0)
-        self.assertEqual(self.guard(self.tree / "a/one/node.md", content="unparseable").returncode, 0)
         self.assertEqual(self.guard(self.tree / "a/one/node.md", old_string="absent",
                                     new_string="level: 5").returncode, 0)
         self.assertEqual(self.run_tool("guard", stdin="not json").returncode, 0)

@@ -54,6 +54,7 @@ import datetime
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -249,17 +250,18 @@ def in_review(level, done):
     return done or level >= REVIEW_FROM_LEVEL
 
 
-def next_interval(sub, new_level, tested, done=False, unaided=True):
+def next_interval(sub, new_level, tested, unaided=True):
     """The wait after a test on date `tested` that left the level at
     `new_level`. A level that held or rose on an unaided check, on a subskill
-    that was already in review, waits twice as long as the gap just survived,
-    and never less than before. Otherwise the wait starts again from the first
-    interval: a lowered level, a check that needed help, and time spent still
-    learning, earn nothing."""
+    that was already at level 3 or above, waits twice as long as the gap just
+    survived, and never less than before. Otherwise the wait starts again from
+    the first interval: a lowered level, a check that needed help, and time
+    spent below level 3 earn nothing. That holds in a done leaf too: a slipped
+    subskill that climbs back to 3 has not survived the gap it failed over."""
     first = REVIEW_DAYS[new_level]
     old = sub.get("level", 0)
     before = as_date(sub.get("last_tested"))
-    if new_level < old or not before or not in_review(old, done) or not unaided:
+    if new_level < old or not before or old < REVIEW_FROM_LEVEL or not unaided:
         return first
     survived = (tested - before).days
     return max(first, sub.get("interval") or 0, min(MAX_REVIEW_DAYS, 2 * survived))
@@ -986,6 +988,18 @@ def text_meta(text):
     return meta if isinstance(meta, dict) else None
 
 
+def committed_text(path):
+    """The last committed text of a file in the tree, or None. `./` reads the
+    path from the tree, which need not be the root of its repository."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(TREE), "show", f"HEAD:./{path.relative_to(TREE.resolve()).as_posix()}"],
+            capture_output=True, text=True, encoding="utf-8")
+    except (OSError, ValueError):
+        return None
+    return result.stdout if result.returncode == 0 else None
+
+
 def guard_problems(tool_input):
     """Why a Write or Edit may not go ahead: it changes a closed log, or a
     value in a node.md that only `record` and `mark` write."""
@@ -1017,7 +1031,16 @@ def guard_problems(tool_input):
         return []
     before, after = text_meta(old or ""), text_meta(new)
     if after is None:
-        return []          # the check after the write reports a file it cannot read
+        # Refused, so that a node is never left unreadable between edits:
+        # values `record` wrote since the last commit could not be told from
+        # hand edits in the repair.
+        return [f"{rel(path)}: this would leave the frontmatter unreadable; "
+                "write it as valid YAML between the `---` lines"]
+    if old is not None and before is None:
+        # The file on disk cannot be read, broken by something other than a
+        # Write or Edit: judge the repair against the last committed copy, or
+        # against the starting values when there is none.
+        before = text_meta(committed_text(path) or "")
     before = before or {}
     out = []
     status = after.get("status")
@@ -1116,10 +1139,17 @@ def cmd_record(args, roots, by_id):
             sys.exit("--date must be YYYY-MM-DD and not in the future")
         today = args.date
     before = sub.get("last_tested") or "never"
+    if args.unaided and new < old:
+        sys.exit(f"--unaided records a check that passed, and level {old} -> {new} "
+                 "records one that failed; record it without --unaided.")
     # Unaided checks in a row. A check that failed or needed help ends the
-    # run. A subskill already at 4 has made its two.
+    # run. A subskill already at 4 has made its two, and keeps them when 5 is
+    # lowered to 4.
     run = UNAIDED_FOR_INDEPENDENT if old >= 4 else sub.get("unaided") or 0
-    run = run + 1 if args.unaided else 0
+    if args.unaided:
+        run += 1
+    elif not 4 <= new < old:
+        run = 0
     if new >= 4 and run < UNAIDED_FOR_INDEPENDENT:
         sys.exit(f"level {new} needs {UNAIDED_FOR_INDEPENDENT} unaided checks in a row and "
                  f"this would be {run}. Pass --unaided if the answer needed no help; "
@@ -1139,7 +1169,7 @@ def cmd_record(args, roots, by_id):
     while not lines[stop - 1].strip():
         stop -= 1
     done = node.status() == "done"
-    days = next_interval(sub, new, as_date(today), done, args.unaided)
+    days = next_interval(sub, new, as_date(today), args.unaided)
     added = set_key(lines, start + 1, stop, dash + 2, "level", new)
     added += set_key(lines, start + 1, stop + added, dash + 2, "last_tested", today)
     # Stored only for a subskill in review, once it differs from the first

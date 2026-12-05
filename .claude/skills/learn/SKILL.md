@@ -18,7 +18,7 @@ repository instead of changing directory.
 - No argument: `python3 tools/tree.py next`. With a focus list set
   (`python3 tools/tree.py focus`), this rotates through the focus nodes,
   least recently studied first; otherwise it follows tree order.
-- Argument `$ARGUMENTS`: treat it as an id. The tool accepts a title, or a
+- With an argument (`$ARGUMENTS`): treat it as an id. The tool accepts a title, or a
   unique ending or fragment of an id (`move-semantics` for
   `cpp-core-language-...-move-semantics`), and lists the candidates with their
   titles when it is not unique. If nothing matches, run
@@ -54,6 +54,14 @@ let the user decide whether to continue or switch.
 - The leaf's `notes.md` if it exists: "Where things stand", "To re-test" and
   every open misconception, including any "Scribe correction", which the user
   has not heard yet. If there are no notes, read the latest log instead.
+- Open review items on this leaf: `grep -n "<parent dir>-<leaf dir>"
+  tree/REVIEW-*.md` (items shorten ids to their last parts), leaving out
+  those the file's Status paragraph settles, whether done or skipped. When the leaf has no logs
+  yet and an item changes what this session will test (a wrong statement, a
+  subskill to split, an `off_limits` list that leaks), offer to apply it
+  first: edit the `node.md`, run `check`, add the item to that review's
+  Status paragraph, and commit both on their own. Mention the rest in the
+  brief.
 - `python3 tools/tree.py due --exclude <id> --prefer <root id> --limit 3` for
   review items from other leaves. Slipped subskills come first, then those
   under the same root as this leaf, then the rest of the tree.
@@ -63,9 +71,10 @@ path.
 
 ## 3. Run the tutor
 
-Invoke the `tutor` skill and follow it. Its brief is what step 2 loaded: the
-leaf with its subskills, levels and `target_level`; what to re-test and where
-to resume; and the review items.
+Write the brief out first, under the label "Session brief": the leaf with its
+subskills, levels and `target_level`; what to re-test and where to resume; and
+the review items. All of it is what step 2 loaded. Then invoke the `tutor`
+skill and follow it.
 
 ## 4. Record as you go
 
@@ -138,9 +147,14 @@ Close when the final assessment is passed, when the user says "save state",
    anything it reports as contradictory, too thin, or a level change the
    evidence does not support. If a log of yours was the cause, write a
    corrected follow-up log (never edit a closed one) and re-run it.
-6. Commit the data: `git -C tree add -A`, then
-   `git -C tree commit -m "feat: log session on <leaf title>"`. One commit, a
-   title and no body. Do not push; say that the commit is local.
+6. Commit the data. Run `git -C tree status --short` and add only what this
+   session wrote: `git -C tree add <leaf dir>`, the directory of each leaf
+   reviewed, and each `notes.md` the scribe rewrote. If anything else is
+   changed or untracked (a plan edit, a review file), leave it out and say
+   so. Then `git -C tree commit -m "feat: log session on <leaf title>"`.
+   One commit, a title and no body. When the title contains `"`, `$` or a
+   backtick, put the message in single quotes instead. Do not push; say that
+   the commit is local.
 7. Show `python3 tools/tree.py list <root id> --depth 2` and name the next
    session (`python3 tools/tree.py next`).
 

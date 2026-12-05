@@ -18,7 +18,8 @@ Run every command from the repository root.
   `$ARGUMENTS` as a node id; if that fails, run `python3 tools/tree.py list`
   and match it against titles.
 - `python3 tools/tree.py due --limit 12 [--under <id>]`. Slipped subskills
-  come first; keep that order for them, then shuffle the rest so that
+  come first; keep that order for them, then interleave the rest: take the
+  next item from each leaf in turn, in the order `due` gave, so that
   consecutive questions come from different leaves where possible.
 - If nothing is due, say so, name the next session
   (`python3 tools/tree.py next`) and stop.
@@ -27,7 +28,9 @@ Tell the user how many questions are coming and that they can stop at any time.
 
 ## 2. Ask
 
-Invoke the `tutor` skill and use only its "Levels" and "Reviews" sections and
+Write the brief out first, under the label "Session brief": that this is a
+review session, and the items with their leaves and levels. Then invoke the
+`tutor` skill and use only its "Levels" and "Reviews" sections and
 the question rules of its "Teaching loop". "Reviews" says what a review
 question looks like for each kind of subskill, including proofs and formal
 proofs, and what a pass and a fail do to the level; the same rule applies to
@@ -51,11 +54,13 @@ After each answer:
   a row, run it again with level 4. A pass lengthens the wait before the
   subskill is due again.
 - Fail: `python3 tools/tree.py record <leaf id> <subskill number> <lower
-  level>`, without `--unaided`.
+  level>`, without `--unaided`. The lower level is the one the tutor's
+  "Levels" section gives for a failed check.
 - The first time a leaf comes up, `python3 tools/tree.py log <leaf id> --kind
   review`. It prints the log's path; a review log left open on that leaf by
   an interrupted session is closed first, and one opened earlier today is
-  used again. Append each exchange under `## Covered`: the question, the
+  used again. Append each exchange under `## Covered`, the heading a `/learn`
+  log uses: the question, the
   user's answer in their own words, pass or fail, and any level change with
   the evidence.
 
@@ -66,8 +71,11 @@ Close when the items run out or the user stops. Then:
 1. `python3 tools/tree.py close <leaf id>` for every leaf reviewed.
 2. `python3 tools/tree.py check`.
 3. Run the `scribe` agent once with the ids of every leaf reviewed.
-4. `git -C tree add -A`, then `git -C tree commit -m "feat: log review"`. Do
-   not push; say that the commit is local.
+4. Run `git -C tree status --short` and add only what the review wrote: the
+   directory of each leaf reviewed and each `notes.md` the scribe rewrote,
+   with `git -C tree add <paths>`. If anything else is changed or untracked,
+   leave it out and say so. Then `git -C tree commit -m "feat: log review"`.
+   Do not push; say that the commit is local.
 5. Report in a few lines: how many passed, which levels moved, which leaves
    have slipped, and how many items are still due.
 

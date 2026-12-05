@@ -7,9 +7,11 @@ tutoring session and record the result), `/learn-review` (re-test what is due)
 and `/learn-status` (show progress). The teaching method itself is the `tutor`
 skill, which `/learn` and `/learn-review` invoke. Two more are started only by
 the user: `/learn-push` (push `tree/` to its remote) and `/learn-audit` (review
-the tooling and the plan, and write `tree/REVIEW-<date>.md` for approval). The
-`plan-reviewer` agent reads a planned subtree and reports what breaks the
-planning rules; `/learn-plan` and `/learn-audit` run it.
+the tooling and the plan, and write `tree/REVIEW-<date>.md` for approval).
+Whoever implements approved items updates that file's Status paragraph and
+commits it in `tree/`. The `plan-reviewer` agent reads a planned subtree and
+reports what breaks the planning rules; `/learn-plan` and `/learn-audit` run
+it.
 
 ## Two repositories
 
@@ -94,7 +96,8 @@ subskills:                      # 4-10 per leaf
   appear only when they carry information.
 - `off_limits` lists the library declarations a formal proof of the subskill
   may not use. It is written by hand, kept out of the subskill's name, and
-  may be extended at any time.
+  may be extended at any time. After changing one, run `tree/lean/check-names`,
+  which reports names that do not exist in the pinned Mathlib.
 - Level 4 and above take two unaided checks in a row; `record` refuses them
   otherwise.
 - A done leaf stays done if a later review drops a subskill below target. It
@@ -194,12 +197,14 @@ The leaf and branch formats are in `.claude/agents/scribe.md`.
   write there and reports problems back.
 - A second hook, `tools/tree.py guard`, refuses a Write or Edit before it
   happens when it would change a closed log, or a `level`, `last_tested`,
-  `unaided`, `interval` or `status` in a `node.md`. A new node or subskill must
+  `unaided`, `interval` or `status` in a `node.md`, or leave a `node.md` whose
+  frontmatter cannot be read. A new node or subskill must
   start at level 0, never tested, `planned`. If it refuses, use `record`,
   `mark` or a new log; do not make the change another way.
 
 ## tools/tree.py
 
 Use it instead of reading or editing the tree by hand. `python3 tools/tree.py
---help` lists every command and its options. Tests: `python3 -m unittest
-discover tests`.
+--help` lists every command and its options. It needs PyYAML
+(`requirements.txt`). Tests: `python3 -m unittest discover tests`; they build
+throwaway trees through `$LEARN_TREE` and never touch `tree/`.

@@ -61,7 +61,16 @@ starting number for your findings, use them as given.
 Compile and run instead of recalling. For Lean, write the file to a
 temporary directory and use the command the root's scope names
 (`tree/lean/check <file>`), or the Lean tools if they are available to you;
-for other languages use the compilers that are installed. Compute
+for other languages use the compilers that are installed.
+
+Lean with Mathlib takes several gigabytes a process, and other reviewers may
+be compiling at the same time. `tree/lean/check` and `tree/lean/check-names`
+wait for each other, so run Lean only through them, in the foreground, one
+file at a time. If you must run another Lean command, wrap it as `flock
+tree/lean/.lake/learn-check.lock <command>`. Put many probes in one file
+(`check` prints every message, and `#assert_avoids` lines can follow each
+other), and stay within the number of files the caller gave you, six if it
+gave none. Compute
 prerequisite closures with a script over `tools/tree.py show`, not by eye.
 
 Mark every finding:
@@ -84,5 +93,7 @@ Your reply is all the caller sees. Give, in this order:
    node id, what is wrong, the evidence, and the change you propose. The same
    defect in many leaves is one finding with the list of ids.
 4. What you checked and found sound, in a few lines.
+5. What you did not check, and why: a toolchain missing, a limit on Lean
+   runs, a probe that did not elaborate. Say "nothing" if that is so.
 
 Do not pad the list. A plan with nothing wrong gets a short report.
