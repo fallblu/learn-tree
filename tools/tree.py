@@ -1031,11 +1031,15 @@ def guard_problems(tool_input):
         return []
     before, after = text_meta(old or ""), text_meta(new)
     if after is None:
-        return []          # the check after the write reports a file it cannot read
+        # Refused, so that a node is never left unreadable between edits:
+        # values `record` wrote since the last commit could not be told from
+        # hand edits in the repair.
+        return [f"{rel(path)}: this would leave the frontmatter unreadable; "
+                "write it as valid YAML between the `---` lines"]
     if old is not None and before is None:
-        # The file on disk cannot be read, most likely broken by an earlier
-        # edit: judge the repair against the last committed copy, or against
-        # the starting values when there is none.
+        # The file on disk cannot be read, broken by something other than a
+        # Write or Edit: judge the repair against the last committed copy, or
+        # against the starting values when there is none.
         before = text_meta(committed_text(path) or "")
     before = before or {}
     out = []

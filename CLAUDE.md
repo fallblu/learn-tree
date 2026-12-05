@@ -197,7 +197,8 @@ The leaf and branch formats are in `.claude/agents/scribe.md`.
   write there and reports problems back.
 - A second hook, `tools/tree.py guard`, refuses a Write or Edit before it
   happens when it would change a closed log, or a `level`, `last_tested`,
-  `unaided`, `interval` or `status` in a `node.md`. A new node or subskill must
+  `unaided`, `interval` or `status` in a `node.md`, or leave a `node.md` whose
+  frontmatter cannot be read. A new node or subskill must
   start at level 0, never tested, `planned`. If it refuses, use `record`,
   `mark` or a new log; do not make the change another way.
 

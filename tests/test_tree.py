@@ -676,12 +676,19 @@ class TreeTest(unittest.TestCase):
         self.write("a/one/node.md", good.replace("order: 1", "order: [1"))
         self.assertEqual(self.guard(node, content=good).returncode, 0)
 
+    def test_guard_refuses_a_write_that_leaves_a_node_unreadable(self):
+        node = self.tree / "a/one/node.md"
+        result = self.guard(node, old_string="order: 1", new_string="order: [1")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unreadable", result.stderr)
+        self.assertEqual(self.guard(node, content="unparseable").returncode, 2)
+        self.assertEqual(self.guard(self.tree / "a/three/node.md", content="x").returncode, 2)
+
     def test_guard_ignores_other_files_and_bad_input(self):
         self.assertEqual(self.guard(self.tree.parent / "node.md", content="x").returncode, 0)
         self.assertEqual(self.guard(self.tree / "a/one/notes.md", content="x").returncode, 0)
         self.assertEqual(self.guard(self.tree / "a/one/work/node.md",
                                     content=leaf("w", 1, "done")).returncode, 0)
-        self.assertEqual(self.guard(self.tree / "a/one/node.md", content="unparseable").returncode, 0)
         self.assertEqual(self.guard(self.tree / "a/one/node.md", old_string="absent",
                                     new_string="level: 5").returncode, 0)
         self.assertEqual(self.run_tool("guard", stdin="not json").returncode, 0)
