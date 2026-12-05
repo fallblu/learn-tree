@@ -143,12 +143,15 @@ Then:
 
 1. Run `python3 tools/tree.py check --lint`. Fix every problem, and every
    lint line that is not deliberate.
-2. Show the result of `python3 tools/tree.py list <root id>`.
-3. Commit the data: `git -C tree add -A`, then
+2. Run the `plan-reviewer` agent on the ids of the nodes written or changed
+   (the root, for a new plan). Fix what it found, or tell the user which
+   findings you are leaving and why; then run the check again.
+3. Show the result of `python3 tools/tree.py list <root id>`.
+4. Commit the data: `git -C tree add -A`, then
    `git -C tree commit -m "feat: add <subject> plan"` (for a revision,
    `fix: revise <subject> plan`). One commit, a title and no body. Do not
    push; say that the commit is local.
-4. Tell the user they can start with `/learn <root id>`. A bare `/learn`
+5. Tell the user they can start with `/learn <root id>`. A bare `/learn`
    follows tree order, or the focus list if one is set; offer
    `python3 tools/tree.py focus <root id> ...` if they want this subject in
    the rotation.

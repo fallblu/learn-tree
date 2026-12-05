@@ -40,6 +40,13 @@ Write:
                          with the old one, a new id; refused once the node or
                          a leaf under it has a log or a recorded level
 
+Hooks (run from .claude/settings.json, with the tool call on stdin):
+  hook                   after a Write or Edit under the tree, run `check` and
+                         report its problems back
+  guard                  before a Write or Edit, refuse one that changes a
+                         closed log, or a level, last_tested, unaided,
+                         interval or status in a node.md
+
 The tree is read from tree/ next to this script, or from $LEARN_TREE.
 """
 import argparse
@@ -963,6 +970,88 @@ def cmd_hook(args, roots, by_id, problems):
         sys.exit(2)
 
 
+# --- guard ------------------------------------------------------------------
+
+# What `record` writes on a subskill, and the value a new subskill starts with.
+RECORDED = {"level": 0, "last_tested": None, "unaided": None, "interval": None}
+
+
+def text_meta(text):
+    """The frontmatter of a file's text as a mapping, or None."""
+    m = FRONTMATTER.match(text)
+    try:
+        meta = yaml.safe_load(m.group(1)) if m else None
+    except yaml.YAMLError:
+        return None
+    return meta if isinstance(meta, dict) else None
+
+
+def guard_problems(tool_input):
+    """Why a Write or Edit may not go ahead: it changes a closed log, or a
+    value in a node.md that only `record` and `mark` write."""
+    target = tool_input.get("file_path")
+    if not isinstance(target, str) or not target:
+        return []
+    path = Path(target).resolve()
+    if not path.is_relative_to(TREE.resolve()):
+        return []
+    try:
+        old = path.read_text(encoding="utf-8") if path.is_file() else None
+    except (OSError, UnicodeDecodeError):
+        return []
+    inside = path.relative_to(TREE.resolve()).parts[:-1]
+    if path.suffix == ".md" and inside and inside[-1] == "sessions":
+        if old is not None and (text_meta(old) or {}).get("state") == "closed":
+            return [f"{rel(path)}: a closed log is never edited; correct it with a "
+                    "new log (`tools/tree.py log <id>`)"]
+        return []
+    if path.name != "node.md" or any(d.startswith(".") or d in NOT_NODES for d in inside):
+        return []
+    if isinstance(tool_input.get("content"), str):
+        new = tool_input["content"]
+    elif isinstance(tool_input.get("old_string"), str) and isinstance(tool_input.get("new_string"), str):
+        count = -1 if tool_input.get("replace_all") else 1
+        new = (old or "").replace(tool_input["old_string"], tool_input["new_string"], count) \
+            if tool_input["old_string"] else tool_input["new_string"]
+    else:
+        return []
+    before, after = text_meta(old or ""), text_meta(new)
+    if after is None:
+        return []          # the check after the write reports a file it cannot read
+    before = before or {}
+    out = []
+    status = after.get("status")
+    if status is not None and status != before.get("status", "planned"):
+        out.append(f"{rel(path)}: status {before.get('status', 'planned')} -> {status} "
+                   "is written by `tools/tree.py mark`, not by hand")
+    was, now = before.get("subskills"), after.get("subskills")
+    was = was if isinstance(was, list) else []
+    for i, sub in enumerate(now if isinstance(now, list) else [], 1):
+        if not isinstance(sub, dict):
+            continue
+        prev = was[i - 1] if i <= len(was) and isinstance(was[i - 1], dict) else {}
+        for key, start in RECORDED.items():
+            a, b = prev.get(key, start), sub.get(key, start)
+            if a != b:
+                out.append(f"{rel(path)}: subskill {i} {key} {a} -> {b} "
+                           "is written by `tools/tree.py record`, not by hand")
+    return out
+
+
+def cmd_guard():
+    """PreToolUse hook: refuse a write the rules for the tree forbid."""
+    try:
+        tool_input = json.load(sys.stdin).get("tool_input") or {}
+    except (ValueError, AttributeError):
+        return
+    problems = guard_problems(tool_input) if isinstance(tool_input, dict) else []
+    if problems:
+        print("tools/tree.py guard refused this write:", file=sys.stderr)
+        for p in problems:
+            print("  " + p, file=sys.stderr)
+        sys.exit(2)
+
+
 # --- writing ----------------------------------------------------------------
 
 def frontmatter_lines(path):
@@ -1238,6 +1327,7 @@ def main():
     sub.add_parser("pace").add_argument("id", nargs="?")
     sub.add_parser("check").add_argument("--lint", action="store_true")
     sub.add_parser("hook")
+    sub.add_parser("guard")
     p = sub.add_parser("record")
     p.add_argument("id")
     p.add_argument("n", type=int)
@@ -1260,6 +1350,10 @@ def main():
     p.add_argument("--clear", action="store_true")
     args = ap.parse_args()
 
+    # The guard looks at one file and never reads the tree.
+    if args.cmd == "guard":
+        cmd_guard()
+        return
     # The hook fires on every write in the project; read the tree only for
     # writes that land in it.
     if args.cmd == "hook" and not hook_target():
