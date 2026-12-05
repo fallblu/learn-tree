@@ -54,6 +54,13 @@ let the user decide whether to continue or switch.
 - The leaf's `notes.md` if it exists: "Where things stand", "To re-test" and
   every open misconception, including any "Scribe correction", which the user
   has not heard yet. If there are no notes, read the latest log instead.
+- Open review items on this leaf: `grep -n "<parent dir>-<leaf dir>"
+  tree/REVIEW-*.md` (items shorten ids to their last parts), leaving out
+  those the file's Status paragraph lists as done. When the leaf has no logs
+  yet and an item changes what this session will test (a wrong statement, a
+  subskill to split, an `off_limits` list that leaks), offer to apply it
+  first: edit the `node.md`, run `check`, commit it on its own, and add the
+  item to that review's Status paragraph. Mention the rest in the brief.
 - `python3 tools/tree.py due --exclude <id> --prefer <root id> --limit 3` for
   review items from other leaves. Slipped subskills come first, then those
   under the same root as this leaf, then the rest of the tree.
