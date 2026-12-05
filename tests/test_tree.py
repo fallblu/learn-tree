@@ -569,5 +569,70 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(self.run_tool("hook", stdin="not json").returncode, 0)
 
 
+    # guard
+
+    def guard(self, path, **tool_input):
+        payload = json.dumps({"tool_input": {"file_path": str(path), **tool_input}})
+        return self.run_tool("guard", stdin=payload)
+
+    def log_text(self, state):
+        return f"---\nnode: a-one\ndate: {TODAY}\nkind: session\nstate: {state}\n---\n\nBody.\n"
+
+    def test_guard_blocks_a_write_to_a_closed_log_only(self):
+        self.write("a/one/sessions/2026-01-01.md", self.log_text("open"))
+        log = self.tree / "a/one/sessions/2026-01-01.md"
+        self.assertEqual(self.guard(log, old_string="Body.", new_string="More.").returncode, 0)
+        self.assertEqual(self.guard(log.with_name("2026-01-02.md"), content="new").returncode, 0)
+        self.write("a/one/sessions/2026-01-01.md", self.log_text("closed"))
+        for tool_input in ({"old_string": "Body.", "new_string": "More."}, {"content": "x"}):
+            result = self.guard(log, **tool_input)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("closed log is never edited", result.stderr)
+
+    def test_guard_blocks_recorded_fields_written_by_hand(self):
+        node = self.tree / "a/one/node.md"
+        result = self.guard(node, old_string="    level: 0", new_string="    level: 3")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("subskill 1 level 0 -> 3", result.stderr)
+        self.assertIn("record", result.stderr)
+        result = self.guard(node, old_string="last_tested: null",
+                            new_string=f"last_tested: {TODAY}", replace_all=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("subskill 4 last_tested", result.stderr)
+        result = self.guard(node, old_string="status: planned", new_string="status: done")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("mark", result.stderr)
+        result = self.guard(node, content=leaf("a-one", 1, levels=(0, 0, 0, 0, 2)))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("subskill 5 level 0 -> 2", result.stderr)
+
+    def test_guard_allows_other_edits_to_a_node(self):
+        node = self.tree / "a/one/node.md"
+        self.assertEqual(self.guard(node, old_string="Scope.", new_string="Wider.").returncode, 0)
+        self.assertEqual(self.guard(node, old_string='"Skill 1: explain it"',
+                                    new_string='"Skill 1: derive it"').returncode, 0)
+        self.assertEqual(self.guard(node, content=leaf("a-one", 1, levels=(0,) * 5)).returncode, 0)
+        self.assertEqual(self.guard(node, content=leaf("a-one", 1, levels=(0,) * 3)).returncode, 0)
+        self.write("a/one/node.md", leaf("a-one", 1, "active", (3, 2, 0, 0), ago(1)))
+        self.assertEqual(self.guard(node, old_string="Scope.", new_string="Wider.").returncode, 0)
+
+    def test_guard_holds_a_new_node_to_the_starting_values(self):
+        node = self.tree / "a/three/node.md"
+        self.assertEqual(self.guard(node, content=leaf("a-three", 3)).returncode, 0)
+        self.assertEqual(self.guard(node, content=branch("a-three", 3)).returncode, 0)
+        self.assertEqual(self.guard(node, content=leaf("a-three", 3, "active")).returncode, 2)
+        self.assertEqual(self.guard(node, content=leaf("a-three", 3, levels=(1, 0))).returncode, 2)
+
+    def test_guard_ignores_other_files_and_bad_input(self):
+        self.assertEqual(self.guard(self.tree.parent / "node.md", content="x").returncode, 0)
+        self.assertEqual(self.guard(self.tree / "a/one/notes.md", content="x").returncode, 0)
+        self.assertEqual(self.guard(self.tree / "a/one/work/node.md",
+                                    content=leaf("w", 1, "done")).returncode, 0)
+        self.assertEqual(self.guard(self.tree / "a/one/node.md", content="unparseable").returncode, 0)
+        self.assertEqual(self.guard(self.tree / "a/one/node.md", old_string="absent",
+                                    new_string="level: 5").returncode, 0)
+        self.assertEqual(self.run_tool("guard", stdin="not json").returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
