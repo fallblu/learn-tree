@@ -61,7 +61,16 @@ starting number for your findings, use them as given.
 Compile and run instead of recalling. For Lean, write the file to a
 temporary directory and use the command the root's scope names
 (`tree/lean/check <file>`), or the Lean tools if they are available to you;
-for other languages use the compilers that are installed. Compute
+for other languages use the compilers that are installed.
+
+Lean with Mathlib takes several gigabytes a process, and other reviewers may
+be compiling at the same time. `tree/lean/check` and `tree/lean/check-names`
+wait for each other, so run Lean only through them, in the foreground, one
+file at a time. If you must run another Lean command, wrap it as `flock
+tree/lean/.lake/learn-check.lock <command>`. Put many probes in one file
+(`check` prints every message, and `#assert_avoids` lines can follow each
+other), and stay within the number of files the caller gave you, six if it
+gave none. Compute
 prerequisite closures with a script over `tools/tree.py show`, not by eye.
 
 Mark every finding:
