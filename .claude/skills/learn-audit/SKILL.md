@@ -8,13 +8,17 @@ disable-model-invocation: true
 # Learn audit
 
 A review for approval. It writes one file, `tree/REVIEW-<date>.md`, and
-changes nothing else in either repository: no fix, no commit, no `record`.
-The user approves items by number afterwards, and fixing them is separate
-work.
+changes no other tracked file in either repository: no fix, no commit, no
+`record`. Running the tests and `tree/lean/check` may leave ignored build
+output (`__pycache__`, `.lake/`); everything else it creates goes in a scratch
+directory outside both repositories. The user approves items by number
+afterwards, and fixing them is separate work.
 
 Run every command from the repository root.
 
 ## 1. Scope
+
+The argument is `$ARGUMENTS`.
 
 - `tooling`: this repository only (`tools/tree.py`, the tests, the skills,
   the agents, settings, CI, README, CLAUDE.md) and the scripts in
@@ -30,7 +34,9 @@ for items it says are still open.
 - Each area has a letter series (T for `tools/tree.py`, U for the tutor skill,
   and so on; the latest review shows them all). Keep the series and continue
   the numbers, so that an approval such as "approve T32-T34, skip D13" is
-  unambiguous across every review file. A new area gets a new prefix.
+  unambiguous across every review file. A new area gets a new prefix. With
+  no earlier review, choose the prefixes, start each at 1 and list them in
+  the file's first paragraph.
 - Every earlier item in scope that is not known to be finished gets its
   state checked now: done, partly done, still open, or no longer applies,
   with how you know. Do not repeat its text.
@@ -44,7 +50,8 @@ Read every file in full, not excerpts. For each suspected defect in
 LEARN_TREE=<scratch dir>/tree python3 tools/tree.py ...
 ```
 
-Never test against the real `tree/`. Run `python3 -m unittest discover tests`
+The scratch directory is the session's scratchpad if it has one, otherwise
+`mktemp -d`. Never test against the real `tree/`. Run `python3 -m unittest discover tests`
 and say how many tests there are and whether they pass. For the skills and
 agents, look for rules that contradict each other or CLAUDE.md, steps that
 cannot be carried out as written, and cases the text does not cover.
@@ -80,7 +87,8 @@ available, with versions. Never mark V what was only read.
 
 ## 6. Write the file
 
-`tree/REVIEW-<today>.md`, or `-2`, `-3` if today's exists. Sections, in this
+`tree/REVIEW-<today>.md`, with the date from `date +%F`, or `-2`, `-3` if
+today's exists. Sections, in this
 order, leaving out any that the scope makes empty:
 
 1. Title, and a paragraph saying that this is a list for approval, that
