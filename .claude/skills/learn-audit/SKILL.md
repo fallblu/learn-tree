@@ -37,7 +37,9 @@ for items it says are still open.
   unambiguous across every review file. A new area gets a new prefix. With
   no earlier review, choose the prefixes, start each at 1 and list them in
   the file's first paragraph.
-- Every earlier item in scope that is not known to be finished gets its
+- Each review file has a **Status** paragraph under its title, updated
+  whenever approved items are implemented: which items are done, which were
+  skipped. Take those as stated. Every other earlier item in scope gets its
   state checked now: done, partly done, still open, or no longer applies,
   with how you know. Do not repeat its text.
 
@@ -102,9 +104,9 @@ available, with versions. Never mark V what was only read.
 today's exists. Sections, in this
 order, leaving out any that the scope makes empty:
 
-1. Title, and a paragraph saying that this is a list for approval, that
-   nothing was changed to write it, how the numbers continue the earlier
-   files, and what the marks mean.
+1. Title, then `Status: nothing approved yet.`, then a paragraph saying that
+   this is a list for approval, that nothing was changed to write it, how
+   the numbers continue the earlier files, and what the marks mean.
 2. **How it was checked**: what was read, what was run, which toolchains,
    what was delegated and what was re-run.
 3. **The tree in numbers**: leaves and subskills by root, logs so far, what
@@ -131,3 +133,8 @@ Do not commit the file.
 In the reply: the path, the count of new items by priority, the list from
 "What I would do first", and how to approve ("approve T32-T34, skip D13").
 Implement nothing until the user approves.
+
+Whoever implements approved items updates the file's Status paragraph in the
+same work ("Status: T46-T48, DL27 done (2026-12-05); D19 skipped.") and
+commits it in `tree/`, so that the next audit need not rediscover what was
+done.

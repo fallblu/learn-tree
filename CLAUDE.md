@@ -7,9 +7,11 @@ tutoring session and record the result), `/learn-review` (re-test what is due)
 and `/learn-status` (show progress). The teaching method itself is the `tutor`
 skill, which `/learn` and `/learn-review` invoke. Two more are started only by
 the user: `/learn-push` (push `tree/` to its remote) and `/learn-audit` (review
-the tooling and the plan, and write `tree/REVIEW-<date>.md` for approval). The
-`plan-reviewer` agent reads a planned subtree and reports what breaks the
-planning rules; `/learn-plan` and `/learn-audit` run it.
+the tooling and the plan, and write `tree/REVIEW-<date>.md` for approval).
+Whoever implements approved items updates that file's Status paragraph and
+commits it in `tree/`. The `plan-reviewer` agent reads a planned subtree and
+reports what breaks the planning rules; `/learn-plan` and `/learn-audit` run
+it.
 
 ## Two repositories
 
