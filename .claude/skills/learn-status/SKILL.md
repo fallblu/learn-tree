@@ -1,6 +1,6 @@
 ---
 name: learn-status
-description: Show where the learn tree stands - the whole tree or one subtree with rolled-up progress, the next session, subskills due for review, and notes that are out of date. Use when the user asks for learning status, progress, an overview of the tree, or what to learn next, e.g. "/learn-status", "/learn-status cpp", "how far am I through C++?".
+description: Show where the learn tree stands - the whole tree or one subtree with rolled-up progress, the next session, subskills due for review, and notes that are out of date. Use when the user asks for learning status, progress, an overview of the tree, or what is next or due, e.g. "/learn-status", "/learn-status cpp", "how far am I through C++?". It only reports; /learn starts a session.
 argument-hint: "[node id or topic name; omit for the whole tree]"
 ---
 
@@ -10,12 +10,14 @@ Read-only. Do not change any file under `tree/`.
 
 1. Resolve the scope. No argument means the whole tree. Otherwise treat
    `$ARGUMENTS` as a node id; if that fails, run `python3 tools/tree.py list`
-   and match it against titles, asking only if it is ambiguous.
+   and match it against titles, asking only if it is ambiguous. If nothing
+   matches, say so and show the roots from `list`; do not guess.
 
 2. Run `python3 tools/tree.py status [id]`, adding `--depth 2` when the scope
    is the whole tree, and `git -C tree status -sb`. The first line of the git
-   output says whether commits are waiting to be pushed; every further line is
-   an uncommitted file.
+   output says whether commits are waiting to be pushed (`ahead N`); every
+   further line is an uncommitted file. A first line that names no upstream
+   means the branch has none, so nothing has been pushed from it.
 
 3. Show the user the tree section of the output verbatim in a code block. The
    user does not see command output, so it must be in your reply. Drop the id
@@ -36,8 +38,9 @@ Read-only. Do not change any file under `tree/`.
    - leaves whose notes are out of date, if any, with an offer to run the
      scribe on them;
    - if `tree/` has uncommitted changes, say how many files, and say if
-     commits are waiting to be pushed: sessions commit locally and never
-     push, so the backup is the user's `git -C tree push`.
+     commits are waiting to be pushed, or the branch has no upstream:
+     sessions commit locally and never push, so the backup is the user's
+     `/learn-push`.
 
    Leave out any line that has nothing to report.
 
