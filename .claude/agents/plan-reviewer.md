@@ -93,5 +93,7 @@ Your reply is all the caller sees. Give, in this order:
    node id, what is wrong, the evidence, and the change you propose. The same
    defect in many leaves is one finding with the list of ids.
 4. What you checked and found sound, in a few lines.
+5. What you did not check, and why: a toolchain missing, a limit on Lean
+   runs, a probe that did not elaborate. Say "nothing" if that is so.
 
 Do not pad the list. A plan with nothing wrong gets a short report.
