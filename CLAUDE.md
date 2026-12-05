@@ -94,7 +94,8 @@ subskills:                      # 4-10 per leaf
   appear only when they carry information.
 - `off_limits` lists the library declarations a formal proof of the subskill
   may not use. It is written by hand, kept out of the subskill's name, and
-  may be extended at any time.
+  may be extended at any time. After changing one, run `tree/lean/check-names`,
+  which reports names that do not exist in the pinned Mathlib.
 - Level 4 and above take two unaided checks in a row; `record` refuses them
   otherwise.
 - A done leaf stays done if a later review drops a subskill below target. It
@@ -201,5 +202,6 @@ The leaf and branch formats are in `.claude/agents/scribe.md`.
 ## tools/tree.py
 
 Use it instead of reading or editing the tree by hand. `python3 tools/tree.py
---help` lists every command and its options. Tests: `python3 -m unittest
-discover tests`.
+--help` lists every command and its options. It needs PyYAML
+(`requirements.txt`). Tests: `python3 -m unittest discover tests`; they build
+throwaway trees through `$LEARN_TREE` and never touch `tree/`.
