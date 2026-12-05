@@ -24,7 +24,11 @@ The argument is `$ARGUMENTS`.
   the agents, settings, CI, README, CLAUDE.md) and the scripts in
   `tree/lean/`.
 - A node id or title: the data under that node only.
-- No argument: both.
+- No argument: both, except while the tree has fewer than ten closed session
+  or review logs (`grep -rlx 'state: closed' tree --include='*.md' | grep -c
+  /sessions/`). Until then a plan that has not been used is audited only on
+  request: audit the tooling, say so in the file's first paragraph, and say
+  that a root or node id as the argument audits its data.
 
 ## 2. Read the earlier reviews
 
