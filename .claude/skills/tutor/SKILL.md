@@ -121,10 +121,12 @@ file that the checker accepts.
   The subskill's `off_limits` list (`show` prints it under the subskill) is
   where they are kept. Before the learner starts, test the list yourself:
   state the result in a scratch file and try `exact?`, `simp`, `aesop` and
-  `grind` on it against the pinned library. Whatever closes it, and is not
-  what the subskill wants proved, goes on the list: tell the learner, write
-  it in the log, and add it to `off_limits` in `node.md` if they agree. Then
-  tell them the whole list. Check it mechanically when the project offers a
+  `grind` on it against the pinned library. Whatever declaration closes it,
+  and is not what the subskill wants proved, goes on the list before the
+  exercise is set: add it to `off_limits` in `node.md` (the key may be
+  extended at any time), run `tree/lean/check-names <leaf dir>`, write it in
+  the log and tell the learner. When a tactic closes it on its own, restate
+  the exercise or forbid the tactic in words. Then tell them the whole list. Check it mechanically when the project offers a
   way (for the Lean project, `#assert_avoids`, which also takes `module
   <name>` and `namespace <name>`), and do not rely on `#print axioms`, which
   lists axioms and nothing else.
