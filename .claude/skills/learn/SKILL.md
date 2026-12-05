@@ -18,7 +18,7 @@ repository instead of changing directory.
 - No argument: `python3 tools/tree.py next`. With a focus list set
   (`python3 tools/tree.py focus`), this rotates through the focus nodes,
   least recently studied first; otherwise it follows tree order.
-- Argument `$ARGUMENTS`: treat it as an id. The tool accepts a title, or a
+- With an argument (`$ARGUMENTS`): treat it as an id. The tool accepts a title, or a
   unique ending or fragment of an id (`move-semantics` for
   `cpp-core-language-...-move-semantics`), and lists the candidates with their
   titles when it is not unique. If nothing matches, run
@@ -63,9 +63,10 @@ path.
 
 ## 3. Run the tutor
 
-Invoke the `tutor` skill and follow it. Its brief is what step 2 loaded: the
-leaf with its subskills, levels and `target_level`; what to re-test and where
-to resume; and the review items.
+Write the brief out first, under the label "Session brief": the leaf with its
+subskills, levels and `target_level`; what to re-test and where to resume; and
+the review items. All of it is what step 2 loaded. Then invoke the `tutor`
+skill and follow it.
 
 ## 4. Record as you go
 
@@ -140,7 +141,9 @@ Close when the final assessment is passed, when the user says "save state",
    corrected follow-up log (never edit a closed one) and re-run it.
 6. Commit the data: `git -C tree add -A`, then
    `git -C tree commit -m "feat: log session on <leaf title>"`. One commit, a
-   title and no body. Do not push; say that the commit is local.
+   title and no body. When the title contains `"`, `$` or a backtick, put the
+   message in single quotes instead. Do not push; say that the commit is
+   local.
 7. Show `python3 tools/tree.py list <root id> --depth 2` and name the next
    session (`python3 tools/tree.py next`).
 
