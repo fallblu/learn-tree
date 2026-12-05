@@ -65,7 +65,10 @@ subskills:                      # 4-10 per leaf
 ```
 
 - Refer to nodes by `id`, never by path, so directories can be moved freely.
-  An id is never changed and never reused. Commands accept a node's title, or a
+  An id is never changed and never reused. (One exception was made on
+  2026-12-04, before any leaf had a log: the ids of nodes that had moved were
+  realigned with their paths once. With logs in the tree it cannot be done
+  again.) Commands accept a node's title, or a
   unique ending or fragment of its id, in its place; an ending or fragment
   that also appears in an unrelated node's id or title is reported as
   ambiguous rather than guessed.
