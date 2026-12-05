@@ -169,61 +169,7 @@ for the scribe agent to be run on a leaf id. The scribe refreshes the notes of
 the leaf's parent branch as well; a branch further up is refreshed when the
 scribe is given its id.
 
-Leaf format:
-
-```markdown
----
-node: cpp-core-language-classes-and-ownership-classes
-updated: 2026-12-04
-sessions: [2026-12-01, 2026-12-04]
----
-# Classes
-
-## Where things stand
-One short paragraph, then one line per subskill: level, and the evidence for it.
-
-## <Subskill name>            (one section per subskill that has been worked on)
-### What it is
-The subject matter as covered in the sessions, with the examples and code used.
-### Demonstrated
-What the learner showed they can do, each item dated.
-### Explained
-What the tutor had to tell them, each item dated. Not yet the learner's own.
-### Misconceptions
-What they believed / what is true / open or resolved, with dates.
-
-## Not covered yet
-Subskills and parts of subskills no session has reached.
-
-## To re-test
-Open misconceptions and shaky items the next session should start with.
-
-## Session history
-One line per session: date, link to the log, what moved.
-
-## Disagreements                (only when there are any)
-Where a log and node.md disagree, or a log contradicts itself.
-```
-
-Branch format:
-
-```markdown
----
-node: cpp-core-language
-updated: 2026-12-04
----
-# Core language
-
-## Where things stand
-Progress across the branch in a few sentences.
-
-## Children
-One line per child with notes: status, progress, link to its notes.md, and the
-one thing most worth knowing about it.
-
-## Patterns
-Strengths and misconceptions that show up in more than one child.
-```
+The leaf and branch formats are in `.claude/agents/scribe.md`.
 
 ## Rules for recording progress
 
@@ -239,16 +185,6 @@ Strengths and misconceptions that show up in more than one child.
 
 ## tools/tree.py
 
-Read: `list [id] [--depth n]`, `next [id]`, `show <id>`,
-`due [--under id] [--exclude id] [--prefer id] [--limit n]`,
-`status [id] [--depth n]`, `pace [id]`, `check [--lint]`, `focus`.
-Write: `record <id> <n> [level] [--unaided] [--date d]`, `mark <id> <status>`,
-`log <id> [--kind session|review]`, `close <id>`, `focus <id>...`,
-`focus --clear`, `reid <old id> <new id>`.
-Use it instead of reading or editing the tree by hand. `pace` reads the
-`started` and `ended` times of closed logs: time per session, minutes per
-subskill over the finished leaves, by root, and what is left at that rate. `check --lint` adds
-advice that is not an error: prerequisites already implied or pointing later,
-leaves above eight subskills, subskill names over 200 characters, subskills
-that read alike, subskills reworded since a log, and ids that do not match
-their paths. Tests: `python3 -m unittest discover tests`.
+Use it instead of reading or editing the tree by hand. `python3 tools/tree.py
+--help` lists every command and its options. Tests: `python3 -m unittest
+discover tests`.

@@ -64,7 +64,7 @@ use the `node.md` wording and say under "Disagreements" that it changed.
 
 Do this for every leaf you were given. Read every closed log in date order
 (`2026-12-04` before `2026-12-04-2`), then rewrite the leaf's `notes.md` from
-scratch in the leaf format from `CLAUDE.md`. Rewrite rather than append: the
+scratch in the leaf format under "Formats" below. Rewrite rather than append: the
 notes are a synthesis of all sessions, organized by subskill, not a journal.
 If a `notes.md` already exists, read it first and carry forward anything still
 supported by the logs; drop anything the logs no longer support.
@@ -98,7 +98,7 @@ were given by id, and handle each once, deepest first. Branches further up
 are refreshed only when you are given their ids; a session that touches one
 leaf does not rewrite the notes of the whole path to the root. Rewrite each
 branch's `notes.md` in the branch
-format from `CLAUDE.md`. Its sources are `python3 tools/tree.py list <branch id>`
+format under "Formats" below. Its sources are `python3 tools/tree.py list <branch id>`
 for progress and the `notes.md` of the nodes directly below it. A branch file
 is an overview: where the learner stands across the branch, patterns that show
 up in more than one child (a misconception that recurs, a strength that
@@ -115,3 +115,61 @@ Run `python3 tools/tree.py check`. Then report, briefly:
 - any disagreement between logs and `node.md` levels,
 - any level change the logged evidence does not support,
 - any open log you skipped.
+
+## Formats
+
+Leaf format:
+
+```markdown
+---
+node: cpp-core-language-classes-and-ownership-classes
+updated: 2026-12-04
+sessions: [2026-12-01, 2026-12-04]
+---
+# Classes
+
+## Where things stand
+One short paragraph, then one line per subskill: level, and the evidence for it.
+
+## <Subskill name>            (one section per subskill that has been worked on)
+### What it is
+The subject matter as covered in the sessions, with the examples and code used.
+### Demonstrated
+What the learner showed they can do, each item dated.
+### Explained
+What the tutor had to tell them, each item dated. Not yet the learner's own.
+### Misconceptions
+What they believed / what is true / open or resolved, with dates.
+
+## Not covered yet
+Subskills and parts of subskills no session has reached.
+
+## To re-test
+Open misconceptions and shaky items the next session should start with.
+
+## Session history
+One line per session: date, link to the log, what moved.
+
+## Disagreements                (only when there are any)
+Where a log and node.md disagree, or a log contradicts itself.
+```
+
+Branch format:
+
+```markdown
+---
+node: cpp-core-language
+updated: 2026-12-04
+---
+# Core language
+
+## Where things stand
+Progress across the branch in a few sentences.
+
+## Children
+One line per child with notes: status, progress, link to its notes.md, and the
+one thing most worth knowing about it.
+
+## Patterns
+Strengths and misconceptions that show up in more than one child.
+```
