@@ -639,6 +639,22 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(self.guard(node, content=leaf("a-three", 3, "active")).returncode, 2)
         self.assertEqual(self.guard(node, content=leaf("a-three", 3, levels=(1, 0))).returncode, 2)
 
+    def test_guard_judges_the_repair_of_an_unreadable_node_by_its_last_commit(self):
+        node = self.tree / "a/one/node.md"
+        good = leaf("a-one", 1, "active", (3, 2, 0, 0), ago(1))
+        self.write("a/one/node.md", good)
+        git = ["git", "-C", str(self.tree), "-c", "user.name=t", "-c", "user.email=t@t"]
+        for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "x"]):
+            subprocess.run(git + args, check=True, capture_output=True)
+        self.write("a/one/node.md", good.replace("order: 1", "order: [1"))
+        self.assertEqual(self.guard(node, content=good).returncode, 0)
+        result = self.guard(node, content=good.replace("    level: 3", "    level: 4"))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("subskill 1 level 3 -> 4", result.stderr)
+        # Outside git there is nothing to judge by, so the repair goes through.
+        subprocess.run(["rm", "-rf", str(self.tree / ".git")], check=True)
+        self.assertEqual(self.guard(node, content=good).returncode, 0)
+
     def test_guard_ignores_other_files_and_bad_input(self):
         self.assertEqual(self.guard(self.tree.parent / "node.md", content="x").returncode, 0)
         self.assertEqual(self.guard(self.tree / "a/one/notes.md", content="x").returncode, 0)

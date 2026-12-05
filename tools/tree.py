@@ -54,6 +54,7 @@ import datetime
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -987,6 +988,17 @@ def text_meta(text):
     return meta if isinstance(meta, dict) else None
 
 
+def committed_text(path):
+    """The last committed text of a file in the tree, or None."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(TREE), "show", f"HEAD:{path.relative_to(TREE.resolve()).as_posix()}"],
+            capture_output=True, text=True, encoding="utf-8")
+    except (OSError, ValueError):
+        return None
+    return result.stdout if result.returncode == 0 else None
+
+
 def guard_problems(tool_input):
     """Why a Write or Edit may not go ahead: it changes a closed log, or a
     value in a node.md that only `record` and `mark` write."""
@@ -1019,6 +1031,14 @@ def guard_problems(tool_input):
     before, after = text_meta(old or ""), text_meta(new)
     if after is None:
         return []          # the check after the write reports a file it cannot read
+    if old is not None and before is None:
+        # The file on disk cannot be read, most likely broken by an earlier
+        # edit: judge the repair against the last committed copy, and let it
+        # through when there is none to judge it by.
+        committed = committed_text(path)
+        before = text_meta(committed) if committed is not None else None
+        if before is None:
+            return []
     before = before or {}
     out = []
     status = after.get("status")
