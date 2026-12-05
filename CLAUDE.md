@@ -5,7 +5,11 @@ planned, organized as one tree of topics under `tree/`. Four project skills
 work on it: `/learn-plan` (lay out or revise a curriculum), `/learn` (run one
 tutoring session and record the result), `/learn-review` (re-test what is due)
 and `/learn-status` (show progress). The teaching method itself is the `tutor`
-skill, which `/learn` and `/learn-review` invoke.
+skill, which `/learn` and `/learn-review` invoke. Two more are started only by
+the user: `/learn-push` (push `tree/` to its remote) and `/learn-audit` (review
+the tooling and the plan, and write `tree/REVIEW-<date>.md` for approval). The
+`plan-reviewer` agent reads a planned subtree and reports what breaks the
+planning rules; `/learn-plan` and `/learn-audit` run it.
 
 ## Two repositories
 
@@ -13,7 +17,8 @@ This repository holds the tooling and is public. `tree/` is ignored here and is
 its own git repository with a private remote, because it holds personal
 progress and session logs. Commit learning data with `git -C tree ...`; never
 add anything under `tree/` to this repository. `/learn`, `/learn-review` and
-`/learn-plan` make one local commit in `tree/` when they finish and never push.
+`/learn-plan` make one local commit in `tree/` when they finish and never push;
+only `/learn-push` pushes.
 
 Run commands from the repository root; do not `cd` into `tree/`.
 
@@ -160,6 +165,11 @@ When a root needs a shared project (a proof assistant with a large library),
 its scope names the project directory, the pinned library version and the
 command that checks a file.
 
+`.mcp.json` starts a Lean language server (`lean-lsp`) on `tree/lean`, for
+goal states, diagnostics and searching the pinned library while planning or
+checking `off_limits` names. Whether a proof passes is still decided by
+`tree/lean/check`, never by these tools.
+
 ## notes.md
 
 Synthesized notes, one per node, written only by the `scribe` agent and rebuilt
@@ -182,6 +192,11 @@ The leaf and branch formats are in `.claude/agents/scribe.md`.
 - After any write under `tree/`, run `python3 tools/tree.py check` and fix what
   it reports. A hook in `.claude/settings.json` also runs it after every
   write there and reports problems back.
+- A second hook, `tools/tree.py guard`, refuses a Write or Edit before it
+  happens when it would change a closed log, or a `level`, `last_tested`,
+  `unaided`, `interval` or `status` in a `node.md`. A new node or subskill must
+  start at level 0, never tested, `planned`. If it refuses, use `record`,
+  `mark` or a new log; do not make the change another way.
 
 ## tools/tree.py
 

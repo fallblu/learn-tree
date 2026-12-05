@@ -51,9 +51,11 @@ ignored by git.
 | `/learn [topic]` | Runs one tutoring session on the next topic, or the named one, and records the result |
 | `/learn-review [topic]` | Re-tests subskills that are due for review, with no new material |
 | `/learn-status [topic]` | Shows progress, the next session and what is due for review |
+| `/learn-push` | Pushes the data repository to its remote, after checking it |
+| `/learn-audit [scope]` | Reviews the tooling and the plan, and writes numbered findings for approval |
 
 `/learn` and `/learn-review` commit to the data repository when they close.
-They never push; run `git -C tree push` to back the data up.
+They never push; `/learn-push` (or `git -C tree push`) backs the data up.
 
 The same information is available without Claude:
 
