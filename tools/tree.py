@@ -1141,9 +1141,13 @@ def cmd_record(args, roots, by_id):
         sys.exit(f"--unaided records a check that passed, and level {old} -> {new} "
                  "records one that failed; record it without --unaided.")
     # Unaided checks in a row. A check that failed or needed help ends the
-    # run. A subskill already at 4 has made its two.
+    # run. A subskill already at 4 has made its two, and keeps them when 5 is
+    # lowered to 4.
     run = UNAIDED_FOR_INDEPENDENT if old >= 4 else sub.get("unaided") or 0
-    run = run + 1 if args.unaided else 0
+    if args.unaided:
+        run += 1
+    elif not 4 <= new < old:
+        run = 0
     if new >= 4 and run < UNAIDED_FOR_INDEPENDENT:
         sys.exit(f"level {new} needs {UNAIDED_FOR_INDEPENDENT} unaided checks in a row and "
                  f"this would be {run}. Pass --unaided if the answer needed no help; "

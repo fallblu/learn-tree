@@ -276,6 +276,16 @@ class TreeTest(unittest.TestCase):
         # A failed check does not count towards level 4.
         self.fails("record", "a-one", "1", "4", "--unaided")
 
+    def test_level_five_can_be_lowered_to_four(self):
+        self.write("a/one/node.md", leaf("a-one", 1, "active", (5, 3, 3, 3), ago(10)))
+        self.assertIn("record it without --unaided",
+                      self.fails("record", "a-one", "1", "4", "--unaided"))
+        self.assertIn("5 -> 4", self.ok("record", "a-one", "1", "4"))
+        self.assertNotIn("unaided", self.read("a/one/node.md"))
+        # Holding 4 still takes an unaided check.
+        self.fails("record", "a-one", "1")
+        self.ok("check")
+
     def test_record_inserts_missing_keys(self):
         text = leaf("a-one", 1).replace("    level: 0\n    last_tested: null\n", "", 1)
         self.write("a/one/node.md", text)
