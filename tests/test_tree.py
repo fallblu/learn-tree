@@ -236,6 +236,14 @@ class TreeTest(unittest.TestCase):
                       self.ok("record", "a-one", "2", "3", "--unaided"))
         self.assertNotIn("interval", self.read("a/one/node.md"))
 
+    def test_a_slipped_subskill_back_at_three_starts_from_the_first_wait(self):
+        # Done leaf, subskill slipped to 2 a hundred days ago: the gap it failed
+        # over is not a wait survived.
+        self.write("b/one/node.md", leaf("b-one", 1, "done", (2, 4, 4, 4), ago(100)))
+        self.assertIn("next review in 7 days",
+                      self.ok("record", "b-one", "1", "3", "--unaided"))
+        self.assertNotIn("interval", self.read("b/one/node.md"))
+
     def test_a_check_that_needed_help_does_not_stretch_the_interval(self):
         self.write("a/one/node.md", leaf("a-one", 1, "active", (3, 3, 3, 3), ago(30)))
         self.assertIn("next review in 7 days", self.ok("record", "a-one", "1"))
