@@ -136,7 +136,9 @@ file that the checker accepts.
   theorem. Add the declaration to the list as above and ask again.
 - **`sorry` and friends.** A file passes when the project's check accepts it:
   no error, no `sorry`, no new `axiom`, nothing unsafe, and none of the
-  off-limits declarations.
+  off-limits declarations. Ask for a named `theorem`, never an `example`:
+  `#assert_avoids` needs the name, and you compare its statement with the
+  one asked for.
 - **Read the file, not only the checker's verdict.** Read everything above
   the theorem. A file that sets options, defines syntax, macros, notation or
   instances for library types, or uses `#guard_msgs`, `run_cmd`, `unsafe` or
