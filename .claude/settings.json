@@ -12,7 +12,7 @@
       "Bash(clang++:*)",
       "Bash(ocaml:*)",
       "Bash(dune:*)",
-      "Bash(python3:*)",
+      "Bash(python3 -m unittest:*)",
       "Bash(psql:*)",
       "Bash(agda:*)",
       "Edit(/tree/**)"
