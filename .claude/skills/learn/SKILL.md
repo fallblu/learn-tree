@@ -56,7 +56,7 @@ let the user decide whether to continue or switch.
   has not heard yet. If there are no notes, read the latest log instead.
 - Open review items on this leaf: `grep -n "<parent dir>-<leaf dir>"
   tree/REVIEW-*.md` (items shorten ids to their last parts), leaving out
-  those the file's Status paragraph lists as done. When the leaf has no logs
+  those the file's Status paragraph settles, whether done or skipped. When the leaf has no logs
   yet and an item changes what this session will test (a wrong statement, a
   subskill to split, an `off_limits` list that leaks), offer to apply it
   first: edit the `node.md`, run `check`, commit it on its own, and add the
