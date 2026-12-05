@@ -65,8 +65,10 @@ subskills:                      # 4-10 per leaf
 ```
 
 - Refer to nodes by `id`, never by path, so directories can be moved freely.
-  An id is never changed and never reused. Commands accept a unique ending or
-  fragment of an id in its place.
+  An id is never changed and never reused. Commands accept a node's title, or a
+  unique ending or fragment of its id, in its place; an ending or fragment
+  that also appears in an unrelated node's id or title is reported as
+  ambiguous rather than guessed.
 - Titles are title case for a root and sentence case below it.
 - Branches store no status, levels or progress; `tools/tree.py` derives them
   from the leaves.

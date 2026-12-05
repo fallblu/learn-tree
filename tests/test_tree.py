@@ -370,10 +370,24 @@ class TreeTest(unittest.TestCase):
         self.assertIn("(three -> a-three)", result.stderr)
         self.assertIn("path: tree/a/three/node.md", self.ok("show", "thr"))
         out = self.fails("show", "one")
-        self.assertIn("matches 2 ids", out)
+        self.assertIn("matches 2 nodes", out)
         self.assertIn("  b-one", out)
         self.assertIn("a-three #1", self.ok("record", "three", "1", "2"))
         self.assertIn("no node with id", self.fails("show", "zzz"))
+
+    def test_short_ids_name_a_branch_but_never_pick_between_unrelated_nodes(self):
+        self.write("c/node.md", branch("c-group", 3))
+        self.write("c/x/node.md", leaf("c-group-x", 1))
+        self.write("c/y/node.md", leaf("c-pair-group", 2))
+        # The branch's children contain the fragment too, but lie under it.
+        self.write("c/y/node.md", leaf("c-y", 2))
+        self.assertIn("path: tree/c/node.md", self.ok("show", "group"))
+        # An ending that another, unrelated node also contains is ambiguous.
+        self.write("c/y/node.md", leaf("c-group-x-y", 2))
+        self.write("b/two/node.md", leaf("b-x-y-z", 2))
+        self.assertIn("matches", self.fails("show", "x-y"))
+        # A title, in any case, names its node.
+        self.assertIn("path: tree/a/two/node.md", self.ok("show", "A-TWO TITLE"))
 
     def test_list_depth_limits_output(self):
         self.assertEqual(len(self.ok("list", "--depth", "0").splitlines()), 2)

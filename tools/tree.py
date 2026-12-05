@@ -249,19 +249,33 @@ def next_interval(sub, new_level, tested, done=False):
 
 
 def find(by_id, node_id):
-    """The node with this id. A unique ending of an id, or failing that a
-    unique fragment of one, is accepted in its place."""
+    """The node with this id. Failing that, the node whose title is this (any
+    case) or whose id ends with it, provided every other node whose id or
+    title contains it lies under that node; or the one node that contains it
+    at all. So `groups-basics` finds the branch although its children's ids
+    contain it too, while `attention`, in the ids of two sibling leaves, is
+    reported as ambiguous instead of silently picking one."""
     if node_id in by_id:
         return by_id[node_id]
-    matches = ([i for i in by_id if i.endswith("-" + node_id)]
-               or [i for i in by_id if node_id in i])
+    wanted = node_id.lower().replace("-", " ")
+    related = [i for i, n in by_id.items()
+               if node_id in i or wanted in n.title.lower().replace("-", " ")]
+    titled = [i for i in related if by_id[i].title.lower().replace("-", " ") == wanted]
+    ending = [i for i in related if i.endswith("-" + node_id)]
+
+    def covers(top):
+        return all(i == top or by_id[top] in by_id[i].ancestors() for i in related)
+
+    picks = [c for c in (titled if len(titled) == 1 else []) + (ending if len(ending) == 1 else [])
+             if covers(c)]
+    matches = picks[:1] or related
     if len(matches) == 1:
         print(f"({node_id} -> {matches[0]})", file=sys.stderr)
         return by_id[matches[0]]
     if not matches:
         sys.exit(f"no node with id {node_id!r}; run `tools/tree.py list`")
-    sys.exit(f"{node_id!r} matches {len(matches)} ids:\n"
-             + "\n".join(f"  {i}" for i in sorted(matches)[:15])
+    sys.exit(f"{node_id!r} matches {len(matches)} nodes:\n"
+             + "\n".join(f"  {i}  ({by_id[i].title})" for i in sorted(matches)[:15])
              + ("\n  ..." if len(matches) > 15 else ""))
 
 

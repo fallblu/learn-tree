@@ -1,6 +1,6 @@
 ---
 name: learn
-description: Run one Socratic tutoring session on a node of the learn tree, resuming from recorded progress and writing the results back to tree/ afterwards. Use when the user wants to learn, continue learning, or have a session on a planned topic, e.g. "/learn", "/learn classes", "let's do the next session".
+description: Run one Socratic tutoring session on a node of the learn tree, resuming from recorded progress and writing the results back to tree/ afterwards. Use when the user wants to learn, continue learning, or have a session on a planned topic, e.g. "/learn", "/learn move-semantics", "let's do the next session".
 argument-hint: "[node id or topic name; omit for the next planned session]"
 ---
 
@@ -18,9 +18,10 @@ repository instead of changing directory.
 - No argument: `python3 tools/tree.py next`. With a focus list set
   (`python3 tools/tree.py focus`), this rotates through the focus nodes,
   least recently studied first; otherwise it follows tree order.
-- Argument `$ARGUMENTS`: treat it as an id. The tool accepts a unique ending
-  or fragment of an id (`classes` for `cpp-core-language-...-classes`) and
-  lists the candidates when it is not unique. If nothing matches, run
+- Argument `$ARGUMENTS`: treat it as an id. The tool accepts a title, or a
+  unique ending or fragment of an id (`move-semantics` for
+  `cpp-core-language-...-move-semantics`), and lists the candidates with their
+  titles when it is not unique. If nothing matches, run
   `python3 tools/tree.py list` and match it against titles. Ask if ambiguous.
 - If the match is a branch, use `python3 tools/tree.py next <branch id>`.
 - If `next` prints a leaf id, that is the node. If it says no leaf has its
