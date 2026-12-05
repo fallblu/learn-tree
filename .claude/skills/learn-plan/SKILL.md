@@ -103,8 +103,14 @@ assistant:
   leaves included. A paper node that needs the branch's mathematics names its
   paper leaves instead (the last ones are enough when they imply the rest),
   or the paper leaves end up waiting for the proof assistant.
-- A subskill that forbids the library's proof names what is off limits:
-  ``(off limits: `Subgroup.card_subgroup_dvd_card`)``.
+- A subskill that forbids the library's proof lists what is off limits in
+  its `off_limits` key, not in its name:
+  `off_limits: [Subgroup.card_subgroup_dvd_card, Subgroup.card_mul_index]`.
+  Before writing the list, try the statement against the pinned library
+  (`exact?`, `simp`, `aesop`, `grind`) and list whatever closes it, including
+  the neighbours: the primed variant, the instance, the more general lemma.
+  The tutor treats a one-lemma proof as no proof whatever the list says, so
+  the list is a help to the learner, not the only defence.
 - A result too long to formalize from nothing in one sitting is a skeleton
   subskill, `Lean (skeleton): complete a given proof outline of ...`, or, when
   it deserves a leaf to itself, a capstone leaf whose subskills are the steps.

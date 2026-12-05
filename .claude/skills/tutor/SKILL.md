@@ -112,13 +112,29 @@ file that the checker accepts.
   command; the project holds the library and its build cache, so nothing is
   built inside `work/`. Run the check yourself and read its real output.
 - **Off limits.** "Without the library's version" means named declarations.
-  Before the learner starts, tell them which are off limits: those the
-  subskill lists, or failing that the library's statement of the result and
-  the lemmas that are the result in disguise. Check it mechanically when the
-  project offers a way (for the Lean project, `#assert_avoids`), and do not
-  rely on `#print axioms`, which lists axioms and nothing else.
-- **`sorry` and friends.** A file passes when it checks with no error, no
-  `sorry`, no new `axiom` and none of the off-limits declarations.
+  The subskill's `off_limits` list (`show` prints it under the subskill) is
+  where they are kept. Before the learner starts, test the list yourself:
+  state the result in a scratch file and try `exact?`, `simp`, `aesop` and
+  `grind` on it against the pinned library. Whatever closes it, and is not
+  what the subskill wants proved, goes on the list: tell the learner, write
+  it in the log, and add it to `off_limits` in `node.md` if they agree. Then
+  tell them the whole list. Check it mechanically when the project offers a
+  way (for the Lean project, `#assert_avoids`, which also takes `module
+  <name>` and `namespace <name>`), and do not rely on `#print axioms`, which
+  lists axioms and nothing else.
+- **One library lemma is not a proof.** A proof that is a single application
+  of a library declaration stating the result does not pass, whether or not
+  that declaration was on the list. No list can name every neighbour of a
+  theorem. Add the declaration to the list as above and ask again.
+- **`sorry` and friends.** A file passes when the project's check accepts it:
+  no error, no `sorry`, no new `axiom`, nothing unsafe, and none of the
+  off-limits declarations.
+- **Read the file, not only the checker's verdict.** Read everything above
+  the theorem. A file that sets options, defines syntax, macros, notation or
+  instances for library types, or uses `#guard_msgs`, `run_cmd`, `unsafe` or
+  `implemented_by`, is not accepted, however it checks. The statement must be
+  the one asked for, character for character, and `#assert_avoids` must name
+  that theorem and print the full names it resolved.
 - **Skeleton subskills** (`Lean (skeleton):`). You write the outline: the
   statement, the intermediate lemmas with their statements, and `sorry` for
   every proof. Check that your outline type-checks before handing it over.

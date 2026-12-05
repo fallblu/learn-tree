@@ -61,14 +61,16 @@ subskills:                      # 4-10 per leaf
     last_tested: null           # YYYY-MM-DD of the last time it was actually tested
     unaided: 1                  # unaided checks in a row, while below level 4
     interval: 42                # days to the next review, once reviews have stretched it
+    off_limits: [Subgroup.card_subgroup_dvd_card]   # formal proofs only; optional
 ---
 ```
 
 - Refer to nodes by `id`, never by path, so directories can be moved freely.
-  An id is never changed and never reused. (One exception was made on
-  2026-12-04, before any leaf had a log: the ids of nodes that had moved were
-  realigned with their paths once. With logs in the tree it cannot be done
-  again.) Commands accept a node's title, or a
+  An id is never reused. It is frozen by the first log or recorded level of
+  the node or of any leaf under it; until then `tools/tree.py reid <old>
+  <new>` changes it, with every prerequisite and the focus list, and renames
+  the directory to match. After that the id stays whatever happens to the
+  path or the title. Commands accept a node's title, or a
   unique ending or fragment of its id, in its place; an ending or fragment
   that also appears in an unrelated node's id or title is reported as
   ambiguous rather than guessed.
