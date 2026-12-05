@@ -666,6 +666,16 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(self.guard(node, content=good).returncode, 2)
         self.assertEqual(self.guard(node, content=leaf("a-one", 1)).returncode, 0)
 
+    def test_guard_finds_the_last_commit_when_the_tree_is_inside_a_repository(self):
+        node = self.tree / "a/one/node.md"
+        good = leaf("a-one", 1, "active", (3, 2, 0, 0), ago(1))
+        self.write("a/one/node.md", good)
+        git = ["git", "-C", str(self.tree.parent), "-c", "user.name=t", "-c", "user.email=t@t"]
+        for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "x"]):
+            subprocess.run(git + args, check=True, capture_output=True)
+        self.write("a/one/node.md", good.replace("order: 1", "order: [1"))
+        self.assertEqual(self.guard(node, content=good).returncode, 0)
+
     def test_guard_ignores_other_files_and_bad_input(self):
         self.assertEqual(self.guard(self.tree.parent / "node.md", content="x").returncode, 0)
         self.assertEqual(self.guard(self.tree / "a/one/notes.md", content="x").returncode, 0)

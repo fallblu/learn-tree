@@ -989,10 +989,11 @@ def text_meta(text):
 
 
 def committed_text(path):
-    """The last committed text of a file in the tree, or None."""
+    """The last committed text of a file in the tree, or None. `./` reads the
+    path from the tree, which need not be the root of its repository."""
     try:
         result = subprocess.run(
-            ["git", "-C", str(TREE), "show", f"HEAD:{path.relative_to(TREE.resolve()).as_posix()}"],
+            ["git", "-C", str(TREE), "show", f"HEAD:./{path.relative_to(TREE.resolve()).as_posix()}"],
             capture_output=True, text=True, encoding="utf-8")
     except (OSError, ValueError):
         return None
