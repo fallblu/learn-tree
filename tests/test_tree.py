@@ -236,6 +236,12 @@ class TreeTest(unittest.TestCase):
                       self.ok("record", "a-one", "2", "3", "--unaided"))
         self.assertNotIn("interval", self.read("a/one/node.md"))
 
+    def test_a_check_that_needed_help_does_not_stretch_the_interval(self):
+        self.write("a/one/node.md", leaf("a-one", 1, "active", (3, 3, 3, 3), ago(30)))
+        self.assertIn("next review in 7 days", self.ok("record", "a-one", "1"))
+        self.assertNotIn("interval", self.read("a/one/node.md"))
+        self.assertIn("next review in 60 days", self.ok("record", "a-one", "2", "--unaided"))
+
     def test_level_four_takes_two_unaided_checks_in_a_row(self):
         self.assertIn("needs 2 unaided checks", self.fails("record", "a-one", "1", "4"))
         self.assertIn("needs 2 unaided", self.fails("record", "a-one", "1", "4", "--unaided"))
