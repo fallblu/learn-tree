@@ -63,10 +63,21 @@ build the table of leaves and subskills by root.
 
 Every `node.md` in scope is read in full by someone. When the scope is more
 than about sixty nodes, split it into areas (one root each; a large root by
-its top-level branches) and give each area to one `plan-reviewer` agent, all
-launched in one message. Tell each one its node ids, the earlier items in its
-area whose state it must check, and its letter series with the next free
-number. Below that size, do the reading yourself against the same rules.
+its top-level branches) and give each area to one `plan-reviewer` agent, at
+most three running at a time. Tell each one its node ids, the earlier items in
+its area whose state it must check, its letter series with the next free
+number, and how many Lean files it may check (six is enough when it puts many
+probes in one file). Below that size, do the reading yourself against the
+same rules.
+
+Lean with Mathlib takes several gigabytes a process, and a machine that runs
+out of memory kills the whole session. `tree/lean/check` and
+`tree/lean/check-names` take a lock, so only one of them runs Lean at a time
+whoever calls it. Run any other Lean command (`lake env lean`, `lake build`)
+the same way, as `flock tree/lean/.lake/learn-check.lock <command>`, one at a
+time and never in the background. Write each reviewer's report to the scratch
+directory as soon as it arrives, so that a crash loses nothing that was
+finished.
 
 Before using what a reviewer returns, re-run its headline claims yourself:
 the ones that would go in "What I would do first". Say which you re-ran and
