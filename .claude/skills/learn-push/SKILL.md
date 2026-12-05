@@ -20,10 +20,12 @@ Run every command from the repository root.
      log means a session did not finish (`python3 tools/tree.py status` names
      it); `/learn` or `/learn-review` on that leaf closes and commits it.
      Anything else, ask the user what it is.
-   - No upstream for the branch: say so, and ask before
-     `git -C tree push -u origin <branch>`.
-   - Nothing ahead of the upstream: say the data is already backed up, and
-     stop.
+   - No upstream for the branch (the first line names none): run
+     `git -C tree remote`. With no remote, say that `tree/` has nowhere to
+     push to, and stop. Otherwise say that the branch has no upstream, and ask
+     before `git -C tree push -u <remote> <branch>`.
+   - Nothing ahead of the upstream (the first line has no `[ahead N]`): say
+     the data is already backed up, and stop.
 
 3. Show what will go: `git -C tree log --oneline @{u}..HEAD`.
 
