@@ -1,7 +1,7 @@
 ---
 name: learn-plan
 description: Plan a curriculum for a subject too broad for one tutoring session by splitting it into a tree of session-sized topics under tree/, or revise a plan that already exists. Use when the user wants to plan, map out, add or restructure a subject or topic in the learn tree, e.g. "plan C++ core language", "add Rust to my learn tree", "split the hash tables leaf".
-argument-hint: <subject or topic>
+argument-hint: "[subject or topic]"
 ---
 
 # Learn plan
@@ -109,6 +109,11 @@ assistant:
   Before writing the list, try the statement against the pinned library
   (`exact?`, `simp`, `aesop`, `grind`) and list whatever closes it, including
   the neighbours: the primed variant, the instance, the more general lemma.
+  The `lean-lsp` server runs these: `lean_run_code` on the statement with its
+  imports, or `lean_multi_attempt` at a `sorry` in a file of the shared
+  project, and `lean_local_search` to confirm that each name on the list
+  exists. If the server is not running, say so and leave the list for the
+  user to check; do not write names from memory.
   The tutor treats a one-lemma proof as no proof whatever the list says, so
   the list is a help to the learner, not the only defence.
 - A result too long to formalize from nothing in one sitting is a skeleton
@@ -195,4 +200,4 @@ removed or reordered, the leaf split, merged, moved or deleted.
 - Extend a subtree without touching the ids, levels and logs of the nodes
   already in it.
 - Show the user the change as a before-and-after outline and get approval
-  before writing, then finish with steps 1 to 3 of "Write it".
+  before writing, then finish with steps 1 to 4 of "Write it".
