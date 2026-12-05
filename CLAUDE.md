@@ -241,11 +241,13 @@ Strengths and misconceptions that show up in more than one child.
 
 Read: `list [id] [--depth n]`, `next [id]`, `show <id>`,
 `due [--under id] [--exclude id] [--prefer id] [--limit n]`,
-`status [id] [--depth n]`, `check [--lint]`, `focus`.
+`status [id] [--depth n]`, `pace [id]`, `check [--lint]`, `focus`.
 Write: `record <id> <n> [level] [--unaided] [--date d]`, `mark <id> <status>`,
 `log <id> [--kind session|review]`, `close <id>`, `focus <id>...`,
 `focus --clear`, `reid <old id> <new id>`.
-Use it instead of reading or editing the tree by hand. `check --lint` adds
+Use it instead of reading or editing the tree by hand. `pace` reads the
+`started` and `ended` times of closed logs: time per session, minutes per
+subskill over the finished leaves, by root, and what is left at that rate. `check --lint` adds
 advice that is not an error: prerequisites already implied or pointing later,
 leaves above eight subskills, subskill names over 200 characters, subskills
 that read alike, subskills reworded since a log, and ids that do not match
