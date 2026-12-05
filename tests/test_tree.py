@@ -236,6 +236,12 @@ class TreeTest(unittest.TestCase):
                       self.ok("record", "a-one", "2", "3", "--unaided"))
         self.assertNotIn("interval", self.read("a/one/node.md"))
 
+    def test_a_check_that_needed_help_does_not_stretch_the_interval(self):
+        self.write("a/one/node.md", leaf("a-one", 1, "active", (3, 3, 3, 3), ago(30)))
+        self.assertIn("next review in 7 days", self.ok("record", "a-one", "1"))
+        self.assertNotIn("interval", self.read("a/one/node.md"))
+        self.assertIn("next review in 60 days", self.ok("record", "a-one", "2", "--unaided"))
+
     def test_level_four_takes_two_unaided_checks_in_a_row(self):
         self.assertIn("needs 2 unaided checks", self.fails("record", "a-one", "1", "4"))
         self.assertIn("needs 2 unaided", self.fails("record", "a-one", "1", "4", "--unaided"))
@@ -301,6 +307,21 @@ class TreeTest(unittest.TestCase):
         self.assertIn("done", listing)
         self.ok("check")
 
+    def test_off_limits_is_checked_shown_and_survives_record(self):
+        text = leaf("a-one", 1).replace(
+            "    level: 0\n", "    level: 0\n    off_limits: [Foo.bar, baz]\n", 1)
+        self.write("a/one/node.md", text)
+        self.ok("check")
+        self.assertIn("off limits: Foo.bar, baz", self.ok("show", "a-one"))
+        self.ok("record", "a-one", "1", "2")
+        self.ok("record", "a-one", "2", "2")
+        self.assertIn("    off_limits: [Foo.bar, baz]\n", self.read("a/one/node.md"))
+        self.ok("check")
+        self.write("a/one/node.md", text.replace("[Foo.bar, baz]", "Foo.bar"))
+        self.assertIn("off_limits must be a list of names", self.fails("check"))
+        self.write("a/one/node.md", leaf("a-one", 1).replace("Skill 1", "Skill 1 " + "x" * 200))
+        self.assertIn("subskill 1 has a name of", self.ok("check", "--lint"))
+
     # due
 
     def test_due_skips_material_still_being_learned(self):
@@ -359,6 +380,19 @@ class TreeTest(unittest.TestCase):
         self.ok("focus", "--clear")
         self.assertEqual(self.ok("next").strip(), "a-one")
 
+    def test_next_offers_a_slipped_leaf_before_any_new_one(self):
+        self.write("b/one/node.md", leaf("b-one", 1, "done", (2, 4, 4, 4), ago(5)))
+        result = self.run_tool("next")
+        self.assertEqual(result.stdout.strip(), "b-one")
+        self.assertIn("slipped: 1 subskill", result.stderr)
+        self.assertEqual(self.ok("next", "a").strip(), "a-one")
+        self.ok("focus", "a")
+        self.assertEqual(self.ok("next").strip(), "a-one")
+        self.ok("focus", "--clear")
+        self.ok("record", "b-one", "1", "3", "--unaided")
+        self.ok("record", "b-one", "1", "4", "--unaided")
+        self.assertEqual(self.ok("next").strip(), "a-one")
+
     def test_next_prefers_active_leaf(self):
         self.write("b/one/node.md", leaf("b-one", 1, "active"))
         self.assertEqual(self.ok("next").strip(), "b-one")
@@ -403,6 +437,29 @@ class TreeTest(unittest.TestCase):
         self.write("a/one/node.md", leaf("a-one", 1).replace("order: 1", 'order: 1\nsource: "§1.2"'))
         out = self.ok("show", "a-one")
         self.assertIn("source: The Book, 3rd ed. (from a)\nsource: §1.2\n", out)
+        self.ok("check")
+
+    def test_reid_renames_a_subtree_and_everything_that_names_it(self):
+        self.write("b/one/node.md", leaf("b-one", 1, prereqs=["a-two"]))
+        self.ok("focus", "a", "b")
+        out = self.ok("reid", "a", "alpha")
+        self.assertIn("a -> alpha: 3 id(s)", out)
+        self.assertIn("moved tree/a -> tree/alpha", out)
+        self.assertIn("prerequisites: [alpha-two]", self.read("b/one/node.md"))
+        self.assertIn("prerequisites: [alpha-one]", self.read("alpha/two/node.md"))
+        self.assertIn("focus: alpha, b", self.ok("focus"))
+        self.assertNotIn("LINT", self.ok("check", "--lint"))
+        self.ok("reid", "alpha-two", "alpha-second")
+        self.assertIn("path: tree/alpha/second/node.md", self.ok("show", "alpha-second"))
+        self.ok("reid", "b-one", "elsewhere")
+        self.assertIn("id elsewhere does not match its path (b-one); `reid` can still",
+                      self.ok("check", "--lint"))
+        self.assertIn("already a node", self.fails("reid", "elsewhere", "alpha-one"))
+        self.assertIn("whole id", self.fails("reid", "second", "x"))
+        self.ok("record", "alpha-one", "1", "2")
+        self.assertIn("alpha-one has recorded levels", self.fails("reid", "alpha", "a"))
+        self.ok("log", "alpha-second")
+        self.assertIn("has session logs", self.fails("reid", "alpha-second", "alpha-two"))
         self.ok("check")
 
     # logs
@@ -452,6 +509,28 @@ class TreeTest(unittest.TestCase):
 
     def read_new_log(self):
         return (self.tree.parent / self.ok("log", "a-one").strip()).read_text()
+
+    def test_pace_reports_time_per_session_and_per_subskill_and_projects(self):
+        self.assertIn("No session has been timed yet", self.ok("pace"))
+
+        def log(path, kind, started, ended):
+            self.write(path, f"---\nnode: a-one\ndate: {TODAY}\nkind: {kind}\nstate: closed\n"
+                             f'started: "{TODAY} {started}"\nended: "{TODAY} {ended}"\n---\n')
+        log("a/one/sessions/2026-01-01.md", "session", "10:00", "11:30")
+        log("a/one/sessions/2026-01-02.md", "session", "10:00", "10:30")
+        log("a/one/sessions/2026-01-03.md", "review", "10:00", "10:10")
+        log("a/one/sessions/2026-01-04.md", "session", "10:00", "09:00")
+        out = self.ok("pace")
+        self.assertIn("2 sessions, 1 reviews (1 more without usable times)", out)
+        self.assertIn("mean 60 min, median 60 min", out)
+        self.assertIn("No leaf is done yet", out)
+        self.write("a/one/node.md", leaf("a-one", 1, status="done", levels=(4, 4, 4, 4),
+                                         tested=ago(1)))
+        out = self.ok("pace")
+        self.assertIn("Minutes per subskill: 30.0 over 4 subskills", out)
+        # 8 subskills are left below target, at 30 minutes each
+        self.assertIn("Left at that rate: about 4 h, or 4 sessions of 60 min", out)
+        self.assertIn("a-two title", self.ok("pace", "a"))
 
     def test_latest_log_sorts_suffixes_numerically(self):
         for name in ("2026-01-05", "2026-01-05-2", "2026-01-05-10"):

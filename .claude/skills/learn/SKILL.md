@@ -29,6 +29,14 @@ repository instead of changing directory.
   needs. Tell the user both, and offer the choice: a session on the
   prerequisite (`python3 tools/tree.py next <prerequisite id>`), or the
   blocked leaf anyway.
+- If `next` prints a leaf id with a note that it has slipped, the leaf is
+  done but a review dropped some of its subskills below target. Say so. The
+  session re-teaches those subskills only.
+- If the user names a leaf that is already done: when `show` reports slipped
+  subskills, run the session on those only; otherwise there is nothing to
+  teach, so offer `/learn-review <id>` instead. If they name a dropped leaf,
+  say that it was retired and that `python3 tools/tree.py mark <id> active`
+  revives it; do not run a session on it as it is.
 - If the tree has no fitting node, offer `/learn-plan` instead of improvising.
 
 Run `python3 tools/tree.py show <id>`. If a prerequisite is not done, say so and
@@ -66,7 +74,8 @@ session that ends abruptly loses nothing.
 
 - **Levels.** Each time a subskill is tested, on this leaf or another, run
   `python3 tools/tree.py record <leaf id> <subskill number> [new level]
-  [--unaided]`. Omit the level when it held. Add `--unaided` when the answer
+  [--unaided]`. Omit the level when it held. An unaided pass on a slipped
+  subskill below 3 is recorded as `3 --unaided`. Add `--unaided` when the answer
   was right with no hint and no narrowing question; leave it off when the
   check failed or needed help. The tool counts unaided checks in a row and
   refuses level 4 or above without two; when it refuses, record 3 with
@@ -118,7 +127,9 @@ Close when the final assessment is passed, when the user says "save state",
    Leave out "Misconceptions" or "Tutor errors" when there were none.
 2. `python3 tools/tree.py close <id>`.
 3. If the final assessment was passed this session, or its last part was,
-   `python3 tools/tree.py mark <id> done`.
+   `python3 tools/tree.py mark <id> done`. A slipped leaf is already done and
+   needs no assessment and no `mark`: it stops being slipped when its last
+   subskill is back at target.
 4. Run `python3 tools/tree.py check` and fix anything it reports.
 5. Run the `scribe` agent once, giving it this leaf's id and the id of every
    other leaf reviewed this session. It rewrites those leaves' notes and their

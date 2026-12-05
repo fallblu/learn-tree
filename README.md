@@ -61,9 +61,11 @@ The same information is available without Claude:
 python3 tools/tree.py status
 ```
 
-`tools/tree.py` also has `list`, `next`, `show <id>`, `due`, `check` and
-`focus`, and the commands the skills use to write progress: `record`, `mark`,
-`log` and `close`. Ids are long; any command takes a unique ending of one
+`tools/tree.py` also has `list`, `next`, `show <id>`, `due`, `check`,
+`focus` and `pace` (what sessions have cost so far and what is left at that
+rate), and the commands the skills use to write progress: `record`, `mark`,
+`log` and `close`, and `reid` to rename a node that has no history yet. Ids
+are long; any command takes a unique ending of one
 (`show move-semantics`) or a title, and lists the candidates when that is
 ambiguous. `check --lint` adds advice on a plan: prerequisites that are
 already implied, oversized leaves, subskills that repeat each other. Its tests
@@ -91,8 +93,9 @@ python3 tools/tree.py focus math proof-assistants
 - A topic can name prerequisites anywhere in the tree. `/learn` skips a topic
   until they are done.
 - A subskill comes up for review after a wait set by its level, and each
-  review it passes doubles the wait. If a review drops a finished leaf below
-  its target, the leaf has slipped and is reviewed first.
+  review it passes unaided doubles the wait. If a review drops a finished
+  leaf below its target, the leaf has slipped: it is reviewed first, and
+  `/learn` offers a session on what slipped before anything new.
 - A leaf that is no longer wanted is marked dropped: it keeps its history and
   leaves the queue.
 - Each session writes a log under the leaf's `sessions/` as it goes; a closed

@@ -61,14 +61,16 @@ subskills:                      # 4-10 per leaf
     last_tested: null           # YYYY-MM-DD of the last time it was actually tested
     unaided: 1                  # unaided checks in a row, while below level 4
     interval: 42                # days to the next review, once reviews have stretched it
+    off_limits: [Subgroup.card_subgroup_dvd_card]   # formal proofs only; optional
 ---
 ```
 
 - Refer to nodes by `id`, never by path, so directories can be moved freely.
-  An id is never changed and never reused. (One exception was made on
-  2026-12-04, before any leaf had a log: the ids of nodes that had moved were
-  realigned with their paths once. With logs in the tree it cannot be done
-  again.) Commands accept a node's title, or a
+  An id is never reused. It is frozen by the first log or recorded level of
+  the node or of any leaf under it; until then `tools/tree.py reid <old>
+  <new>` changes it, with every prerequisite and the focus list, and renames
+  the directory to match. After that the id stays whatever happens to the
+  path or the title. Commands accept a node's title, or a
   unique ending or fragment of its id, in its place; an ending or fragment
   that also appears in an unrelated node's id or title is reported as
   ambiguous rather than guessed.
@@ -85,10 +87,14 @@ subskills:                      # 4-10 per leaf
 - `level`, `last_tested`, `unaided`, `interval` and `status` are written with
   `tools/tree.py record` and `mark`, never by hand. `unaided` and `interval`
   appear only when they carry information.
+- `off_limits` lists the library declarations a formal proof of the subskill
+  may not use. It is written by hand, kept out of the subskill's name, and
+  may be extended at any time.
 - Level 4 and above take two unaided checks in a row; `record` refuses them
   otherwise.
 - A done leaf stays done if a later review drops a subskill below target. It
-  has **slipped**: `due` lists it first and `status` reports it.
+  has **slipped**: `due` lists it first, `status` reports it, and `next`
+  offers it before any new leaf, for a session on the slipped subskills only.
 - A **dropped** leaf is retired. It keeps its logs and is left out of `next`,
   `due`, progress and its branches' status. A dropped prerequisite counts as
   met.
@@ -100,9 +106,9 @@ subskills:                      # 4-10 per leaf
 
 A subskill at level 3 or above, or in a done leaf, comes up for review. The
 first wait is set by its level: 7 days at 3, 21 at 4, 60 at 5. Each review it
-passes doubles the wait it has just survived, up to a year, and the result is
-stored as `interval`. A review that lowers the level starts again from the
-first wait for the new level. Time spent below level 3, while the subskill is
+passes unaided doubles the wait it has just survived, up to a year, and the result is
+stored as `interval`. A review that lowers the level, or that needed help,
+starts again from the first wait for the level. Time spent below level 3, while the subskill is
 still being learned, is not a wait survived: reaching level 3 starts at the
 first wait whatever the gap.
 
@@ -235,11 +241,14 @@ Strengths and misconceptions that show up in more than one child.
 
 Read: `list [id] [--depth n]`, `next [id]`, `show <id>`,
 `due [--under id] [--exclude id] [--prefer id] [--limit n]`,
-`status [id] [--depth n]`, `check [--lint]`, `focus`.
+`status [id] [--depth n]`, `pace [id]`, `check [--lint]`, `focus`.
 Write: `record <id> <n> [level] [--unaided] [--date d]`, `mark <id> <status>`,
 `log <id> [--kind session|review]`, `close <id>`, `focus <id>...`,
-`focus --clear`.
-Use it instead of reading or editing the tree by hand. `check --lint` adds
+`focus --clear`, `reid <old id> <new id>`.
+Use it instead of reading or editing the tree by hand. `pace` reads the
+`started` and `ended` times of closed logs: time per session, minutes per
+subskill over the finished leaves, by root, and what is left at that rate. `check --lint` adds
 advice that is not an error: prerequisites already implied or pointing later,
-leaves above eight subskills, subskills that read alike, and subskills
-reworded since a log. Tests: `python3 -m unittest discover tests`.
+leaves above eight subskills, subskill names over 200 characters, subskills
+that read alike, subskills reworded since a log, and ids that do not match
+their paths. Tests: `python3 -m unittest discover tests`.

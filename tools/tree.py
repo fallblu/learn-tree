@@ -4,7 +4,8 @@
 Read:
   list [id] [--depth n]  print the tree (or one subtree) with status and progress
   next [id]              print the next leaf to learn, optionally within a subtree;
-                         with no id it rotates through the focus nodes if set
+                         with no id it rotates through the focus nodes if set.
+                         A done leaf that has slipped comes before any new one
   show <id>              print one node's details and its ancestors
   due [--under id] [--exclude id] [--prefer id] [--limit n]
                          subskills due for spaced review; slipped ones first,
@@ -12,10 +13,14 @@ Read:
   status [id] [--depth n]
                          dashboard: tree, totals, next session, reviews due,
                          slipped leaves, open logs, stale notes
+  pace [id]              what sessions have cost so far: time per session and
+                         per subskill of the finished leaves, by root (or by
+                         child of one node), and what is left at that rate
   check [--lint]         validate the tree; exit 1 on problems. --lint adds
                          advice that is not an error: prerequisites already
-                         implied or pointing later, large leaves, subskills
-                         that read alike, subskills reworded since a log
+                         implied or pointing later, large leaves, long names,
+                         subskills that read alike or were reworded since a
+                         log, ids that do not match their paths
 
 Write:
   record <id> <n> [level] [--unaided] [--date YYYY-MM-DD]
@@ -31,6 +36,9 @@ Write:
                          review log already open today is printed again
   close <id>             mark the leaf's open logs as closed
   focus [id ...]         show the focus nodes, or set them; --clear removes them
+  reid <old id> <new id> give a node, and the nodes under it whose ids begin
+                         with the old one, a new id; refused once the node or
+                         a leaf under it has a log or a recorded level
 
 The tree is read from tree/ next to this script, or from $LEARN_TREE.
 """
@@ -56,7 +64,8 @@ LOG_KINDS = ("session", "review")
 LOG_STATES = ("open", "closed")
 NODE_KEYS = {"id", "title", "order", "prerequisites", "source"}
 LEAF_KEYS = {"status", "target_level", "subskills"}
-SUBSKILL_KEYS = {"name", "level", "last_tested", "interval", "unaided"}
+# `off_limits`: declarations a formal proof of the subskill may not use.
+SUBSKILL_KEYS = {"name", "level", "last_tested", "interval", "unaided", "off_limits"}
 # Level 4 and above take this many unaided checks in a row.
 UNAIDED_FOR_INDEPENDENT = 2
 # Directory names that never hold nodes; hidden directories are skipped too.
@@ -233,16 +242,17 @@ def in_review(level, done):
     return done or level >= REVIEW_FROM_LEVEL
 
 
-def next_interval(sub, new_level, tested, done=False):
+def next_interval(sub, new_level, tested, done=False, unaided=True):
     """The wait after a test on date `tested` that left the level at
-    `new_level`. A level that held or rose, on a subskill that was already in
-    review, waits twice as long as the gap just survived, and never less than
-    before. Otherwise the wait starts again from the first interval: a lowered
-    level, and time spent still learning, earn nothing."""
+    `new_level`. A level that held or rose on an unaided check, on a subskill
+    that was already in review, waits twice as long as the gap just survived,
+    and never less than before. Otherwise the wait starts again from the first
+    interval: a lowered level, a check that needed help, and time spent still
+    learning, earn nothing."""
     first = REVIEW_DAYS[new_level]
     old = sub.get("level", 0)
     before = as_date(sub.get("last_tested"))
-    if new_level < old or not before or not in_review(old, done):
+    if new_level < old or not before or not in_review(old, done) or not unaided:
         return first
     survived = (tested - before).days
     return max(first, sub.get("interval") or 0, min(MAX_REVIEW_DAYS, 2 * survived))
@@ -420,8 +430,21 @@ def last_session(node):
                 if m.get("kind") == "session"), default="")
 
 
+def slipped_leaf(leaves):
+    """The first done leaf with a subskill below target, or None. A review
+    can hold a level but not teach, so such a leaf needs a session again."""
+    return next((n for n in leaves if n.slipped()), None)
+
+
 def cmd_next(args, roots, by_id):
     focus = [by_id[i] for i in load_focus()[0] if i in by_id]
+    scope = ([find(by_id, args.id)] if args.id else focus or roots)
+    back = slipped_leaf([leaf for n in scope for leaf in n.leaves()])
+    if back:
+        print(back.id)
+        print(f"(slipped: {len(back.slipped())} subskill(s) below target on a done leaf; "
+              "a session re-teaches those)", file=sys.stderr)
+        return
     if focus and not args.id:
         # Rotate: the focus node studied least recently, in list order when
         # none has been studied.
@@ -490,6 +513,8 @@ def cmd_show(args, roots, by_id):
                 note += f"; unaided checks: {s['unaided']}"
             print(f"  {i:>2}. [{bar(s.get('level', 0) / 5)}] {s.get('level', 0)}/5  "
                   f"{s.get('name')}  (last tested: {s.get('last_tested') or 'never'}{note})")
+            if isinstance(s.get("off_limits"), list):
+                print("      off limits: " + ", ".join(map(str, s["off_limits"])))
         if node.slipped():
             print(f"slipped: {len(node.slipped())} subskill(s) below target on a done leaf")
         logs = session_logs(node)
@@ -571,6 +596,107 @@ def cmd_status(args, roots, by_id):
         print("\nNotes out of date (run the scribe on these):")
         for node_id in stale:
             print(f"  {node_id}")
+
+
+# --- pace -------------------------------------------------------------------
+
+def log_minutes(meta):
+    """Length of a closed log in minutes; None when it cannot be told."""
+    try:
+        start, end = (datetime.datetime.strptime(str(meta[k]), "%Y-%m-%d %H:%M")
+                      for k in ("started", "ended"))
+    except (KeyError, ValueError):
+        return None
+    minutes = (end - start).total_seconds() / 60
+    return minutes if 0 < minutes <= 12 * 60 else None
+
+
+def formal(leaf):
+    """A leaf of formal proofs, by the convention that its subskills say so."""
+    return bool(leaf.subskills) and all(str(s.get("name", "")).startswith(("Lean", "Agda"))
+                                        for s in leaf.subskills)
+
+
+def below_target(leaf):
+    return sum(1 for s in leaf.subskills if (s.get("level") or 0) < leaf.target)
+
+
+def pace_of(leaves):
+    """Session times, review times, and (minutes, subskills) over the done leaves."""
+    sessions, reviews, untimed, spent, learned = [], [], 0, 0.0, 0
+    for leaf in leaves:
+        mine = []
+        for path in session_logs(leaf):
+            meta = log_meta(path)
+            if meta.get("state") != "closed":
+                continue
+            minutes = log_minutes(meta)
+            if minutes is None:
+                untimed += 1
+            elif meta.get("kind") == "review":
+                reviews.append(minutes)
+            else:
+                mine.append(minutes)
+        sessions += mine
+        if leaf.status() == "done" and mine:
+            spent += sum(mine)
+            learned += len(leaf.subskills)
+    return sessions, reviews, untimed, spent, learned
+
+
+def median(values):
+    values = sorted(values)
+    mid = len(values) // 2
+    return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
+
+
+def cmd_pace(args, roots, by_id):
+    if args.id:
+        top = find(by_id, args.id)
+        groups = top.children or [top]
+    else:
+        groups = roots
+    live = [leaf for g in groups for leaf in g.live_leaves()]
+    sessions, reviews, untimed, spent, learned = pace_of(live)
+    print(f"Closed logs with times: {len(sessions)} sessions, {len(reviews)} reviews"
+          + (f" ({untimed} more without usable times)" if untimed else ""))
+    if not sessions:
+        print("No session has been timed yet, so there is no pace to report.")
+        return
+    print(f"Sessions: {sum(sessions) / 60:.1f} h in all, mean {sum(sessions) / len(sessions):.0f} min, "
+          f"median {median(sessions):.0f} min")
+    if reviews:
+        print(f"Reviews:  {sum(reviews) / 60:.1f} h in all, mean {sum(reviews) / len(reviews):.0f} min")
+
+    width = max([len(g.title) for g in groups] + [len("Everything else")]) + 2
+    print(f"\n{'':{width}}sessions  hours  mean min  done leaves  min/subskill  below target")
+    rows = [(g.title, g.live_leaves()) for g in groups]
+    kinds = [("Formal proofs", [leaf for leaf in live if formal(leaf)]),
+             ("Everything else", [leaf for leaf in live if not formal(leaf)])]
+    overall = spent / learned if learned else None
+    rates = {}
+    for title, leaves in rows + [("", [])] + (kinds if any(k[1] for k in kinds[:1]) else []):
+        if not title:
+            print()
+            continue
+        times, _, _, minutes, count = pace_of(leaves)
+        rates[title] = minutes / count if count else None
+        done = sum(1 for leaf in leaves if leaf.status() == "done")
+        print(f"{title:{width}}{len(times):>8}  {sum(times) / 60:>5.1f}  "
+              f"{(f'{sum(times) / len(times):.0f}' if times else '-'):>8}  {done:>11}  "
+              f"{(f'{rates[title]:.1f}' if rates[title] else '-'):>12}  "
+              f"{sum(below_target(leaf) for leaf in leaves):>12}")
+
+    if overall is None:
+        print("\nNo leaf is done yet, so there is no rate per subskill and no projection.")
+        return
+    # Each group at its own rate where it has one, at the overall rate otherwise.
+    left = sum(sum(below_target(leaf) for leaf in leaves) * (rates[title] or overall)
+               for title, leaves in rows)
+    mean = sum(sessions) / len(sessions)
+    print(f"\nMinutes per subskill: {overall:.1f} over {learned} subskills in finished leaves "
+          "(session time only; reviews are extra).")
+    print(f"Left at that rate: about {left / 60:.0f} h, or {left / mean:.0f} sessions of {mean:.0f} min.")
 
 
 # --- validation -------------------------------------------------------------
@@ -657,6 +783,10 @@ def collect_problems(roots, by_id, problems):
             if days is not None and (isinstance(days, bool) or not isinstance(days, int)
                                      or days < 1):
                 problems.append(f"{where}: {s['name']!r} interval must be a number of days")
+            banned = s.get("off_limits")
+            if banned is not None and not (isinstance(banned, list) and banned and all(
+                    isinstance(b, str) and b.strip() for b in banned)):
+                problems.append(f"{where}: {s['name']!r} off_limits must be a list of names")
             run = s.get("unaided")
             if run is not None and (isinstance(run, bool) or not isinstance(run, int)
                                     or run < 1):
@@ -691,6 +821,7 @@ def collect_problems(roots, by_id, problems):
 # --- lint -------------------------------------------------------------------
 
 LINT_SUBSKILLS = 8
+LINT_NAME_LENGTH = 200
 WORD = re.compile(r"\w+")
 COMMON_WORDS = frozenset("a an and are as at be by for from how in is it its of on or "
                          "that the to two using when which why with without".split())
@@ -766,16 +897,29 @@ def lint_names(by_id):
     return out
 
 
+def path_id(node):
+    """The id a node would have if it were named after its path."""
+    return "-".join(node.dir.relative_to(TREE).parts)
+
+
 def collect_lint(roots, by_id):
     """Things worth a look that are not errors."""
     out = lint_prerequisites(roots, by_id)
     for node in by_id.values():
+        if node.id != path_id(node):
+            out.append(f"{rel(node.path)}: id {node.id} does not match its path "
+                       f"({path_id(node)})" + ("" if frozen(node) else
+                                               "; `reid` can still change it"))
         if not node.is_leaf:
             continue
         where = str(rel(node.path))
         if len(node.subskills) > LINT_SUBSKILLS:
             out.append(f"{where}: {len(node.subskills)} subskills; more than "
                        f"{LINT_SUBSKILLS} rarely fit one session")
+        for i, s in enumerate(node.subskills, 1):
+            if isinstance(s, dict) and len(str(s.get("name") or "")) > LINT_NAME_LENGTH:
+                out.append(f"{where}: subskill {i} has a name of {len(s['name'])} characters; "
+                           "off-limits declarations belong in `off_limits`")
         logged = [(p, log_meta(p).get("subskills")) for p in session_logs(node)]
         logged = [(p, names) for p, names in logged if names]
         if logged:
@@ -906,7 +1050,7 @@ def cmd_record(args, roots, by_id):
     while not lines[stop - 1].strip():
         stop -= 1
     done = node.status() == "done"
-    days = next_interval(sub, new, as_date(today), done)
+    days = next_interval(sub, new, as_date(today), done, args.unaided)
     added = set_key(lines, start + 1, stop, dash + 2, "level", new)
     added += set_key(lines, start + 1, stop + added, dash + 2, "last_tested", today)
     # Stored only for a subskill in review, once it differs from the first
@@ -950,6 +1094,69 @@ def cmd_mark(args, roots, by_id):
     set_key(lines, 1, end, 0, "status", args.status)
     write_checked(node.path, lines)
     print(f"{node.id}: status {old} -> {args.status}")
+
+
+def frozen(node):
+    """Why a node's id can no longer change, or None. An id is frozen by the
+    first log or recorded level of the node or of any leaf under it."""
+    for leaf in node.leaves():
+        if session_logs(leaf):
+            return f"{leaf.id} has session logs"
+        if any(isinstance(s, dict) and (s.get("level") or s.get("last_tested"))
+               for s in leaf.subskills):
+            return f"{leaf.id} has recorded levels"
+    return None
+
+
+def cmd_reid(args, roots, by_id):
+    """Give a node a new id, and its descendants whose ids begin with the old
+    one the matching new ids. Rewrites every prerequisite, the focus list and
+    the notes; renames the directory when the new id says what it should be."""
+    if args.old not in by_id:
+        sys.exit(f"no node with id {args.old!r}; reid takes the whole id")
+    node = by_id[args.old]
+    if not ID.match(args.new):
+        sys.exit(f"{args.new!r} is not kebab-case")
+    why = frozen(node)
+    if why:
+        sys.exit(f"{args.old} cannot be given a new id: {why}")
+    below, stack = [], [node]
+    while stack:
+        n = stack.pop()
+        below.append(n)
+        stack += n.children
+    renames = {n.id: args.new + n.id[len(args.old):] for n in below
+               if n.id == args.old or n.id.startswith(args.old + "-")}
+    for new in renames.values():
+        if new in by_id and new not in renames:
+            sys.exit(f"{new} is already a node")
+    token = re.compile(r"(?<![a-z0-9-])(" + "|".join(
+        re.escape(i) for i in sorted(renames, key=len, reverse=True)) + r")(?![a-z0-9-])")
+    swap = lambda text: token.sub(lambda m: renames[m.group(1)], text)
+    changed = 0
+    for n in by_id.values():
+        lines, end = frontmatter_lines(n.path)
+        new = [swap(l) if i <= end and not re.match(r"\s*(- )?(name|title|source):", l) else l
+               for i, l in enumerate(lines)]
+        if new != lines:
+            write_checked(n.path, new)
+            changed += 1
+        notes = n.dir / "notes.md"
+        if n.id in renames and notes.exists():
+            write_text(notes, swap(notes.read_text(encoding="utf-8")))
+    if FOCUS.exists():
+        write_text(FOCUS, swap(FOCUS.read_text(encoding="utf-8")))
+    print(f"{args.old} -> {args.new}: {len(renames)} id(s), {changed} file(s) rewritten")
+    parent = "-".join(node.dir.parent.relative_to(TREE).parts)
+    slug = args.new[len(parent) + 1:] if parent and args.new.startswith(parent + "-") else (
+        "" if parent else args.new)
+    target = node.dir.parent / slug
+    if slug and slug not in NOT_NODES and target != node.dir:
+        if target.exists():
+            print(f"directory not renamed: {rel(target)} exists")
+        else:
+            os.rename(node.dir, target)
+            print(f"moved {rel(node.dir)} -> {rel(target)}")
 
 
 def cmd_log(args, roots, by_id):
@@ -1028,6 +1235,7 @@ def main():
     p = sub.add_parser("status")
     p.add_argument("id", nargs="?")
     p.add_argument("--depth", type=int)
+    sub.add_parser("pace").add_argument("id", nargs="?")
     sub.add_parser("check").add_argument("--lint", action="store_true")
     sub.add_parser("hook")
     p = sub.add_parser("record")
@@ -1044,6 +1252,9 @@ def main():
     p.add_argument("id")
     p.add_argument("--kind", choices=LOG_KINDS, default="session")
     sub.add_parser("close").add_argument("id")
+    p = sub.add_parser("reid")
+    p.add_argument("old")
+    p.add_argument("new")
     p = sub.add_parser("focus")
     p.add_argument("ids", nargs="*", metavar="id")
     p.add_argument("--clear", action="store_true")
@@ -1060,8 +1271,8 @@ def main():
     for p in problems:
         print("warning:", p, file=sys.stderr)
     {"list": cmd_list, "next": cmd_next, "show": cmd_show, "due": cmd_due,
-     "status": cmd_status, "record": cmd_record, "mark": cmd_mark, "log": cmd_log,
-     "close": cmd_close, "focus": cmd_focus}[args.cmd](args, roots, by_id)
+     "status": cmd_status, "pace": cmd_pace, "record": cmd_record, "mark": cmd_mark, "log": cmd_log,
+     "close": cmd_close, "focus": cmd_focus, "reid": cmd_reid}[args.cmd](args, roots, by_id)
 
 
 if __name__ == "__main__":

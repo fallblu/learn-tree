@@ -41,6 +41,14 @@ Read-only. Do not change any file under `tree/`.
 
    Leave out any line that has nothing to report.
 
+5. When the user asks how long things are taking, how far the plan reaches,
+   or whether leaves are the right size, run `python3 tools/tree.py pace
+   [id]` and show its table in a code block. It reports minutes per subskill
+   only over finished leaves, so say how many that is before drawing a
+   conclusion from it, and compare the figure with the budgets `/learn-plan`
+   sizes leaves by: about ten minutes for a short answer, thirty to forty-five
+   for a paper proof, an hour or more for a formal proof.
+
 If the user asked about one topic in particular ("how am I doing on classes?"),
 also run `python3 tools/tree.py show <id>` and, if that node has a `notes.md`,
 read its "Where things stand" and "To re-test" sections and summarize them.
