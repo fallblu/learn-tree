@@ -126,13 +126,16 @@ defect is one item; the same defect in twenty leaves is one item with a list.
 "Checked and found sound" matters: it tells the user what was looked at and
 needs no decision.
 
-Do not commit the file.
+Do not commit the file. Until it is committed, the session skills leave it
+out of their commits, and `/learn-push` stops on it.
 
 ## 7. Report
 
 In the reply: the path, the count of new items by priority, the list from
-"What I would do first", and how to approve ("approve T32-T34, skip D13").
-Implement nothing until the user approves.
+"What I would do first", how to approve ("approve T32-T34, skip D13"), and
+how to commit the file once it has been read:
+`git -C tree add REVIEW-<date>.md && git -C tree commit -m "docs: add the
+review of <date>"`. Implement nothing until the user approves.
 
 Whoever implements approved items updates the file's Status paragraph in the
 same work ("Status: T46-T48, DL27 done (2026-12-05); D19 skipped.") and
