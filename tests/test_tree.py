@@ -510,6 +510,28 @@ class TreeTest(unittest.TestCase):
     def read_new_log(self):
         return (self.tree.parent / self.ok("log", "a-one").strip()).read_text()
 
+    def test_pace_reports_time_per_session_and_per_subskill_and_projects(self):
+        self.assertIn("No session has been timed yet", self.ok("pace"))
+
+        def log(path, kind, started, ended):
+            self.write(path, f"---\nnode: a-one\ndate: {TODAY}\nkind: {kind}\nstate: closed\n"
+                             f'started: "{TODAY} {started}"\nended: "{TODAY} {ended}"\n---\n')
+        log("a/one/sessions/2026-01-01.md", "session", "10:00", "11:30")
+        log("a/one/sessions/2026-01-02.md", "session", "10:00", "10:30")
+        log("a/one/sessions/2026-01-03.md", "review", "10:00", "10:10")
+        log("a/one/sessions/2026-01-04.md", "session", "10:00", "09:00")
+        out = self.ok("pace")
+        self.assertIn("2 sessions, 1 reviews (1 more without usable times)", out)
+        self.assertIn("mean 60 min, median 60 min", out)
+        self.assertIn("No leaf is done yet", out)
+        self.write("a/one/node.md", leaf("a-one", 1, status="done", levels=(4, 4, 4, 4),
+                                         tested=ago(1)))
+        out = self.ok("pace")
+        self.assertIn("Minutes per subskill: 30.0 over 4 subskills", out)
+        # 8 subskills are left below target, at 30 minutes each
+        self.assertIn("Left at that rate: about 4 h, or 4 sessions of 60 min", out)
+        self.assertIn("a-two title", self.ok("pace", "a"))
+
     def test_latest_log_sorts_suffixes_numerically(self):
         for name in ("2026-01-05", "2026-01-05-2", "2026-01-05-10"):
             self.write(f"a/one/sessions/{name}.md",

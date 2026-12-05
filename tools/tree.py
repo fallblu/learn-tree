@@ -13,6 +13,9 @@ Read:
   status [id] [--depth n]
                          dashboard: tree, totals, next session, reviews due,
                          slipped leaves, open logs, stale notes
+  pace [id]              what sessions have cost so far: time per session and
+                         per subskill of the finished leaves, by root (or by
+                         child of one node), and what is left at that rate
   check [--lint]         validate the tree; exit 1 on problems. --lint adds
                          advice that is not an error: prerequisites already
                          implied or pointing later, large leaves, long names,
@@ -595,6 +598,107 @@ def cmd_status(args, roots, by_id):
             print(f"  {node_id}")
 
 
+# --- pace -------------------------------------------------------------------
+
+def log_minutes(meta):
+    """Length of a closed log in minutes; None when it cannot be told."""
+    try:
+        start, end = (datetime.datetime.strptime(str(meta[k]), "%Y-%m-%d %H:%M")
+                      for k in ("started", "ended"))
+    except (KeyError, ValueError):
+        return None
+    minutes = (end - start).total_seconds() / 60
+    return minutes if 0 < minutes <= 12 * 60 else None
+
+
+def formal(leaf):
+    """A leaf of formal proofs, by the convention that its subskills say so."""
+    return bool(leaf.subskills) and all(str(s.get("name", "")).startswith(("Lean", "Agda"))
+                                        for s in leaf.subskills)
+
+
+def below_target(leaf):
+    return sum(1 for s in leaf.subskills if (s.get("level") or 0) < leaf.target)
+
+
+def pace_of(leaves):
+    """Session times, review times, and (minutes, subskills) over the done leaves."""
+    sessions, reviews, untimed, spent, learned = [], [], 0, 0.0, 0
+    for leaf in leaves:
+        mine = []
+        for path in session_logs(leaf):
+            meta = log_meta(path)
+            if meta.get("state") != "closed":
+                continue
+            minutes = log_minutes(meta)
+            if minutes is None:
+                untimed += 1
+            elif meta.get("kind") == "review":
+                reviews.append(minutes)
+            else:
+                mine.append(minutes)
+        sessions += mine
+        if leaf.status() == "done" and mine:
+            spent += sum(mine)
+            learned += len(leaf.subskills)
+    return sessions, reviews, untimed, spent, learned
+
+
+def median(values):
+    values = sorted(values)
+    mid = len(values) // 2
+    return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
+
+
+def cmd_pace(args, roots, by_id):
+    if args.id:
+        top = find(by_id, args.id)
+        groups = top.children or [top]
+    else:
+        groups = roots
+    live = [leaf for g in groups for leaf in g.live_leaves()]
+    sessions, reviews, untimed, spent, learned = pace_of(live)
+    print(f"Closed logs with times: {len(sessions)} sessions, {len(reviews)} reviews"
+          + (f" ({untimed} more without usable times)" if untimed else ""))
+    if not sessions:
+        print("No session has been timed yet, so there is no pace to report.")
+        return
+    print(f"Sessions: {sum(sessions) / 60:.1f} h in all, mean {sum(sessions) / len(sessions):.0f} min, "
+          f"median {median(sessions):.0f} min")
+    if reviews:
+        print(f"Reviews:  {sum(reviews) / 60:.1f} h in all, mean {sum(reviews) / len(reviews):.0f} min")
+
+    width = max([len(g.title) for g in groups] + [len("Everything else")]) + 2
+    print(f"\n{'':{width}}sessions  hours  mean min  done leaves  min/subskill  below target")
+    rows = [(g.title, g.live_leaves()) for g in groups]
+    kinds = [("Formal proofs", [leaf for leaf in live if formal(leaf)]),
+             ("Everything else", [leaf for leaf in live if not formal(leaf)])]
+    overall = spent / learned if learned else None
+    rates = {}
+    for title, leaves in rows + [("", [])] + (kinds if any(k[1] for k in kinds[:1]) else []):
+        if not title:
+            print()
+            continue
+        times, _, _, minutes, count = pace_of(leaves)
+        rates[title] = minutes / count if count else None
+        done = sum(1 for leaf in leaves if leaf.status() == "done")
+        print(f"{title:{width}}{len(times):>8}  {sum(times) / 60:>5.1f}  "
+              f"{(f'{sum(times) / len(times):.0f}' if times else '-'):>8}  {done:>11}  "
+              f"{(f'{rates[title]:.1f}' if rates[title] else '-'):>12}  "
+              f"{sum(below_target(leaf) for leaf in leaves):>12}")
+
+    if overall is None:
+        print("\nNo leaf is done yet, so there is no rate per subskill and no projection.")
+        return
+    # Each group at its own rate where it has one, at the overall rate otherwise.
+    left = sum(sum(below_target(leaf) for leaf in leaves) * (rates[title] or overall)
+               for title, leaves in rows)
+    mean = sum(sessions) / len(sessions)
+    print(f"\nMinutes per subskill: {overall:.1f} over {learned} subskills in finished leaves "
+          "(session time only; reviews are extra).")
+    print(f"Left at that rate: about {left / 60:.0f} h, or {left / mean:.0f} sessions of {mean:.0f} min.")
+
+
 # --- validation -------------------------------------------------------------
 
 def shared_orders(siblings, where):
@@ -1131,6 +1235,7 @@ def main():
     p = sub.add_parser("status")
     p.add_argument("id", nargs="?")
     p.add_argument("--depth", type=int)
+    sub.add_parser("pace").add_argument("id", nargs="?")
     sub.add_parser("check").add_argument("--lint", action="store_true")
     sub.add_parser("hook")
     p = sub.add_parser("record")
@@ -1166,7 +1271,7 @@ def main():
     for p in problems:
         print("warning:", p, file=sys.stderr)
     {"list": cmd_list, "next": cmd_next, "show": cmd_show, "due": cmd_due,
-     "status": cmd_status, "record": cmd_record, "mark": cmd_mark, "log": cmd_log,
+     "status": cmd_status, "pace": cmd_pace, "record": cmd_record, "mark": cmd_mark, "log": cmd_log,
      "close": cmd_close, "focus": cmd_focus, "reid": cmd_reid}[args.cmd](args, roots, by_id)
 
 
