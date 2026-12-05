@@ -15,8 +15,9 @@ Read:
                          slipped leaves, open logs, stale notes
   check [--lint]         validate the tree; exit 1 on problems. --lint adds
                          advice that is not an error: prerequisites already
-                         implied or pointing later, large leaves, subskills
-                         that read alike, subskills reworded since a log
+                         implied or pointing later, large leaves, long names,
+                         subskills that read alike or were reworded since a
+                         log, ids that do not match their paths
 
 Write:
   record <id> <n> [level] [--unaided] [--date YYYY-MM-DD]
@@ -57,7 +58,8 @@ LOG_KINDS = ("session", "review")
 LOG_STATES = ("open", "closed")
 NODE_KEYS = {"id", "title", "order", "prerequisites", "source"}
 LEAF_KEYS = {"status", "target_level", "subskills"}
-SUBSKILL_KEYS = {"name", "level", "last_tested", "interval", "unaided"}
+# `off_limits`: declarations a formal proof of the subskill may not use.
+SUBSKILL_KEYS = {"name", "level", "last_tested", "interval", "unaided", "off_limits"}
 # Level 4 and above take this many unaided checks in a row.
 UNAIDED_FOR_INDEPENDENT = 2
 # Directory names that never hold nodes; hidden directories are skipped too.
@@ -505,6 +507,8 @@ def cmd_show(args, roots, by_id):
                 note += f"; unaided checks: {s['unaided']}"
             print(f"  {i:>2}. [{bar(s.get('level', 0) / 5)}] {s.get('level', 0)}/5  "
                   f"{s.get('name')}  (last tested: {s.get('last_tested') or 'never'}{note})")
+            if isinstance(s.get("off_limits"), list):
+                print("      off limits: " + ", ".join(map(str, s["off_limits"])))
         if node.slipped():
             print(f"slipped: {len(node.slipped())} subskill(s) below target on a done leaf")
         logs = session_logs(node)
@@ -672,6 +676,10 @@ def collect_problems(roots, by_id, problems):
             if days is not None and (isinstance(days, bool) or not isinstance(days, int)
                                      or days < 1):
                 problems.append(f"{where}: {s['name']!r} interval must be a number of days")
+            banned = s.get("off_limits")
+            if banned is not None and not (isinstance(banned, list) and banned and all(
+                    isinstance(b, str) and b.strip() for b in banned)):
+                problems.append(f"{where}: {s['name']!r} off_limits must be a list of names")
             run = s.get("unaided")
             if run is not None and (isinstance(run, bool) or not isinstance(run, int)
                                     or run < 1):
@@ -706,6 +714,7 @@ def collect_problems(roots, by_id, problems):
 # --- lint -------------------------------------------------------------------
 
 LINT_SUBSKILLS = 8
+LINT_NAME_LENGTH = 200
 WORD = re.compile(r"\w+")
 COMMON_WORDS = frozenset("a an and are as at be by for from how in is it its of on or "
                          "that the to two using when which why with without".split())
@@ -791,6 +800,10 @@ def collect_lint(roots, by_id):
         if len(node.subskills) > LINT_SUBSKILLS:
             out.append(f"{where}: {len(node.subskills)} subskills; more than "
                        f"{LINT_SUBSKILLS} rarely fit one session")
+        for i, s in enumerate(node.subskills, 1):
+            if isinstance(s, dict) and len(str(s.get("name") or "")) > LINT_NAME_LENGTH:
+                out.append(f"{where}: subskill {i} has a name of {len(s['name'])} characters; "
+                           "off-limits declarations belong in `off_limits`")
         logged = [(p, log_meta(p).get("subskills")) for p in session_logs(node)]
         logged = [(p, names) for p, names in logged if names]
         if logged:

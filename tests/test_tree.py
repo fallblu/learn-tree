@@ -307,6 +307,21 @@ class TreeTest(unittest.TestCase):
         self.assertIn("done", listing)
         self.ok("check")
 
+    def test_off_limits_is_checked_shown_and_survives_record(self):
+        text = leaf("a-one", 1).replace(
+            "    level: 0\n", "    level: 0\n    off_limits: [Foo.bar, baz]\n", 1)
+        self.write("a/one/node.md", text)
+        self.ok("check")
+        self.assertIn("off limits: Foo.bar, baz", self.ok("show", "a-one"))
+        self.ok("record", "a-one", "1", "2")
+        self.ok("record", "a-one", "2", "2")
+        self.assertIn("    off_limits: [Foo.bar, baz]\n", self.read("a/one/node.md"))
+        self.ok("check")
+        self.write("a/one/node.md", text.replace("[Foo.bar, baz]", "Foo.bar"))
+        self.assertIn("off_limits must be a list of names", self.fails("check"))
+        self.write("a/one/node.md", leaf("a-one", 1).replace("Skill 1", "Skill 1 " + "x" * 200))
+        self.assertIn("subskill 1 has a name of", self.ok("check", "--lint"))
+
     # due
 
     def test_due_skips_material_still_being_learned(self):
