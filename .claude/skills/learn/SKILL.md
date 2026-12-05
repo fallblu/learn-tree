@@ -59,8 +59,9 @@ let the user decide whether to continue or switch.
   those the file's Status paragraph settles, whether done or skipped. When the leaf has no logs
   yet and an item changes what this session will test (a wrong statement, a
   subskill to split, an `off_limits` list that leaks), offer to apply it
-  first: edit the `node.md`, run `check`, commit it on its own, and add the
-  item to that review's Status paragraph. Mention the rest in the brief.
+  first: edit the `node.md`, run `check`, add the item to that review's
+  Status paragraph, and commit both on their own. Mention the rest in the
+  brief.
 - `python3 tools/tree.py due --exclude <id> --prefer <root id> --limit 3` for
   review items from other leaves. Slipped subskills come first, then those
   under the same root as this leaf, then the rest of the tree.
