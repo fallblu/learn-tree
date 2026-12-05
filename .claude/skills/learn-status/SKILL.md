@@ -40,7 +40,9 @@ Read-only. Do not change any file under `tree/`.
    - if `tree/` has uncommitted changes, say how many files, and say if
      commits are waiting to be pushed, or the branch has no upstream:
      sessions commit locally and never push, so the backup is the user's
-     `/learn-push`.
+     `/learn-push`;
+   - if `tree/` is on a branch other than `main`, name it: sessions commit to
+     the branch that is checked out.
 
    Leave out any line that has nothing to report.
 

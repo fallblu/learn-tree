@@ -16,6 +16,10 @@ Run every command from the repository root.
    stop: a broken tree is fixed before it is backed up.
 
 2. Run `git -C tree status -sb`.
+   - A branch other than `main` (the first line names it): say so before
+     anything else. Sessions commit to whatever branch is checked out, so
+     data on another branch is not where the next session looks. Ask whether
+     to push that branch or to switch to `main` first; do neither unasked.
    - Uncommitted files: list them and stop. Do not commit them here. An open
      log means a session did not finish (`python3 tools/tree.py status` names
      it); `/learn` or `/learn-review` on that leaf closes and commits it.
