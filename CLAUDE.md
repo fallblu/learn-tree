@@ -88,7 +88,8 @@ subskills:                      # 4-10 per leaf
 - Level 4 and above take two unaided checks in a row; `record` refuses them
   otherwise.
 - A done leaf stays done if a later review drops a subskill below target. It
-  has **slipped**: `due` lists it first and `status` reports it.
+  has **slipped**: `due` lists it first, `status` reports it, and `next`
+  offers it before any new leaf, for a session on the slipped subskills only.
 - A **dropped** leaf is retired. It keeps its logs and is left out of `next`,
   `due`, progress and its branches' status. A dropped prerequisite counts as
   met.
@@ -100,9 +101,9 @@ subskills:                      # 4-10 per leaf
 
 A subskill at level 3 or above, or in a done leaf, comes up for review. The
 first wait is set by its level: 7 days at 3, 21 at 4, 60 at 5. Each review it
-passes doubles the wait it has just survived, up to a year, and the result is
-stored as `interval`. A review that lowers the level starts again from the
-first wait for the new level. Time spent below level 3, while the subskill is
+passes unaided doubles the wait it has just survived, up to a year, and the result is
+stored as `interval`. A review that lowers the level, or that needed help,
+starts again from the first wait for the level. Time spent below level 3, while the subskill is
 still being learned, is not a wait survived: reaching level 3 starts at the
 first wait whatever the gap.
 

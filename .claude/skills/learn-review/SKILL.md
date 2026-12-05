@@ -38,14 +38,16 @@ the reviews that open a `/learn` session.
   unaided checks so far, and read the "To re-test" section of the leaf's
   `notes.md` if it has one; prefer a question that hits what is listed there.
 - After a fail, move on. Do not start teaching. If one leaf fails two or more
-  items, suggest `/learn <id>` for it afterwards.
+  items, or a done leaf has slipped, suggest `/learn <id>` for it afterwards;
+  a bare `/learn` offers a slipped leaf first.
 
 ## 3. Record as you go
 
 After each answer:
 
 - Pass: `python3 tools/tree.py record <leaf id> <subskill number> --unaided`.
-  For a subskill at 3, read the output: when it reports two unaided checks in
+  For a slipped subskill below 3, record `3 --unaided` instead: the pass is
+  one unaided check. For a subskill at 3, read the output: when it reports two unaided checks in
   a row, run it again with level 4. A pass lengthens the wait before the
   subskill is due again.
 - Fail: `python3 tools/tree.py record <leaf id> <subskill number> <lower

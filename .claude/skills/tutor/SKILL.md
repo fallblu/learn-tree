@@ -65,7 +65,10 @@ in one step if the evidence supports it; never to what you expect of them.
 - A failed check lowers the level to what the failure shows: 3 if a hint was
   enough to recover, 2 if it had to be explained again.
 - A leaf that is already done stays done when a review lowers one of its
-  subskills. It has slipped, and reviews bring it back.
+  subskills. It has slipped. Reviews bring a subskill back as far as 4; a
+  session on the leaf (`next` offers it before anything new) re-teaches the
+  subskills below target and nothing else: no diagnostic, and no final
+  assessment once they are back at target.
 
 ## Proof subskills
 
@@ -139,9 +142,11 @@ another leaf at the opening or in a review session.
   give a proof with one `sorry` and have it filled, or ask what a lemma states
   and where the proof uses it. Do not ask for a whole proof or a whole
   formalization.
-- Pass: the answer was right and unaided. The level holds, with one
-  exception: a subskill at 3 goes to 4 when this pass is its second unaided
-  check in a row. The tool knows the count and says so.
+- Pass: the answer was right and unaided. The level holds, with two
+  exceptions. A subskill at 3 goes to 4 when this pass is its second unaided
+  check in a row; the tool knows the count and says so. A subskill below 3
+  (one that slipped on a done leaf) goes to 3: the pass is one unaided check
+  on a fresh question, which is what level 3 asks for.
 - Fail: lower the level by the rule above and give the correct answer in a
   sentence or two. Do not teach here.
 

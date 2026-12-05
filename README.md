@@ -91,8 +91,9 @@ python3 tools/tree.py focus math proof-assistants
 - A topic can name prerequisites anywhere in the tree. `/learn` skips a topic
   until they are done.
 - A subskill comes up for review after a wait set by its level, and each
-  review it passes doubles the wait. If a review drops a finished leaf below
-  its target, the leaf has slipped and is reviewed first.
+  review it passes unaided doubles the wait. If a review drops a finished
+  leaf below its target, the leaf has slipped: it is reviewed first, and
+  `/learn` offers a session on what slipped before anything new.
 - A leaf that is no longer wanted is marked dropped: it keeps its history and
   leaves the queue.
 - Each session writes a log under the leaf's `sessions/` as it goes; a closed
