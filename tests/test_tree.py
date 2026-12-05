@@ -439,6 +439,29 @@ class TreeTest(unittest.TestCase):
         self.assertIn("source: The Book, 3rd ed. (from a)\nsource: §1.2\n", out)
         self.ok("check")
 
+    def test_reid_renames_a_subtree_and_everything_that_names_it(self):
+        self.write("b/one/node.md", leaf("b-one", 1, prereqs=["a-two"]))
+        self.ok("focus", "a", "b")
+        out = self.ok("reid", "a", "alpha")
+        self.assertIn("a -> alpha: 3 id(s)", out)
+        self.assertIn("moved tree/a -> tree/alpha", out)
+        self.assertIn("prerequisites: [alpha-two]", self.read("b/one/node.md"))
+        self.assertIn("prerequisites: [alpha-one]", self.read("alpha/two/node.md"))
+        self.assertIn("focus: alpha, b", self.ok("focus"))
+        self.assertNotIn("LINT", self.ok("check", "--lint"))
+        self.ok("reid", "alpha-two", "alpha-second")
+        self.assertIn("path: tree/alpha/second/node.md", self.ok("show", "alpha-second"))
+        self.ok("reid", "b-one", "elsewhere")
+        self.assertIn("id elsewhere does not match its path (b-one); `reid` can still",
+                      self.ok("check", "--lint"))
+        self.assertIn("already a node", self.fails("reid", "elsewhere", "alpha-one"))
+        self.assertIn("whole id", self.fails("reid", "second", "x"))
+        self.ok("record", "alpha-one", "1", "2")
+        self.assertIn("alpha-one has recorded levels", self.fails("reid", "alpha", "a"))
+        self.ok("log", "alpha-second")
+        self.assertIn("has session logs", self.fails("reid", "alpha-second", "alpha-two"))
+        self.ok("check")
+
     # logs
 
     def test_log_names_order_and_close(self):

@@ -33,6 +33,9 @@ Write:
                          review log already open today is printed again
   close <id>             mark the leaf's open logs as closed
   focus [id ...]         show the focus nodes, or set them; --clear removes them
+  reid <old id> <new id> give a node, and the nodes under it whose ids begin
+                         with the old one, a new id; refused once the node or
+                         a leaf under it has a log or a recorded level
 
 The tree is read from tree/ next to this script, or from $LEARN_TREE.
 """
@@ -790,10 +793,19 @@ def lint_names(by_id):
     return out
 
 
+def path_id(node):
+    """The id a node would have if it were named after its path."""
+    return "-".join(node.dir.relative_to(TREE).parts)
+
+
 def collect_lint(roots, by_id):
     """Things worth a look that are not errors."""
     out = lint_prerequisites(roots, by_id)
     for node in by_id.values():
+        if node.id != path_id(node):
+            out.append(f"{rel(node.path)}: id {node.id} does not match its path "
+                       f"({path_id(node)})" + ("" if frozen(node) else
+                                               "; `reid` can still change it"))
         if not node.is_leaf:
             continue
         where = str(rel(node.path))
@@ -980,6 +992,69 @@ def cmd_mark(args, roots, by_id):
     print(f"{node.id}: status {old} -> {args.status}")
 
 
+def frozen(node):
+    """Why a node's id can no longer change, or None. An id is frozen by the
+    first log or recorded level of the node or of any leaf under it."""
+    for leaf in node.leaves():
+        if session_logs(leaf):
+            return f"{leaf.id} has session logs"
+        if any(isinstance(s, dict) and (s.get("level") or s.get("last_tested"))
+               for s in leaf.subskills):
+            return f"{leaf.id} has recorded levels"
+    return None
+
+
+def cmd_reid(args, roots, by_id):
+    """Give a node a new id, and its descendants whose ids begin with the old
+    one the matching new ids. Rewrites every prerequisite, the focus list and
+    the notes; renames the directory when the new id says what it should be."""
+    if args.old not in by_id:
+        sys.exit(f"no node with id {args.old!r}; reid takes the whole id")
+    node = by_id[args.old]
+    if not ID.match(args.new):
+        sys.exit(f"{args.new!r} is not kebab-case")
+    why = frozen(node)
+    if why:
+        sys.exit(f"{args.old} cannot be given a new id: {why}")
+    below, stack = [], [node]
+    while stack:
+        n = stack.pop()
+        below.append(n)
+        stack += n.children
+    renames = {n.id: args.new + n.id[len(args.old):] for n in below
+               if n.id == args.old or n.id.startswith(args.old + "-")}
+    for new in renames.values():
+        if new in by_id and new not in renames:
+            sys.exit(f"{new} is already a node")
+    token = re.compile(r"(?<![a-z0-9-])(" + "|".join(
+        re.escape(i) for i in sorted(renames, key=len, reverse=True)) + r")(?![a-z0-9-])")
+    swap = lambda text: token.sub(lambda m: renames[m.group(1)], text)
+    changed = 0
+    for n in by_id.values():
+        lines, end = frontmatter_lines(n.path)
+        new = [swap(l) if i <= end and not re.match(r"\s*(- )?(name|title|source):", l) else l
+               for i, l in enumerate(lines)]
+        if new != lines:
+            write_checked(n.path, new)
+            changed += 1
+        notes = n.dir / "notes.md"
+        if n.id in renames and notes.exists():
+            write_text(notes, swap(notes.read_text(encoding="utf-8")))
+    if FOCUS.exists():
+        write_text(FOCUS, swap(FOCUS.read_text(encoding="utf-8")))
+    print(f"{args.old} -> {args.new}: {len(renames)} id(s), {changed} file(s) rewritten")
+    parent = "-".join(node.dir.parent.relative_to(TREE).parts)
+    slug = args.new[len(parent) + 1:] if parent and args.new.startswith(parent + "-") else (
+        "" if parent else args.new)
+    target = node.dir.parent / slug
+    if slug and slug not in NOT_NODES and target != node.dir:
+        if target.exists():
+            print(f"directory not renamed: {rel(target)} exists")
+        else:
+            os.rename(node.dir, target)
+            print(f"moved {rel(node.dir)} -> {rel(target)}")
+
+
 def cmd_log(args, roots, by_id):
     node = find_leaf(by_id, args.id)
     today = current_date().isoformat()
@@ -1072,6 +1147,9 @@ def main():
     p.add_argument("id")
     p.add_argument("--kind", choices=LOG_KINDS, default="session")
     sub.add_parser("close").add_argument("id")
+    p = sub.add_parser("reid")
+    p.add_argument("old")
+    p.add_argument("new")
     p = sub.add_parser("focus")
     p.add_argument("ids", nargs="*", metavar="id")
     p.add_argument("--clear", action="store_true")
@@ -1089,7 +1167,7 @@ def main():
         print("warning:", p, file=sys.stderr)
     {"list": cmd_list, "next": cmd_next, "show": cmd_show, "due": cmd_due,
      "status": cmd_status, "record": cmd_record, "mark": cmd_mark, "log": cmd_log,
-     "close": cmd_close, "focus": cmd_focus}[args.cmd](args, roots, by_id)
+     "close": cmd_close, "focus": cmd_focus, "reid": cmd_reid}[args.cmd](args, roots, by_id)
 
 
 if __name__ == "__main__":
