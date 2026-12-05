@@ -18,13 +18,18 @@ loop", and nothing else.
 
 ## The brief
 
-The caller gives you, and you do not start without:
+The caller writes it out under the label "Session brief" before invoking this
+skill. If there is none, say so and go back to the caller's steps; do not
+start. For a session on a leaf it holds:
 
 - the leaf: title, scope, `target_level`, and its subskills with recorded
   `level`, `last_tested` and unaided checks so far;
 - what earlier sessions left: open misconceptions, items to re-test, where to
   resume (from the leaf's `notes.md`, else its latest log);
 - up to three review items from other leaves.
+
+For a review session it holds only the items to review, each with its leaf and
+recorded level.
 
 The subskills are the skill map. Do not re-split the topic. If a subskill turns
 out to be wrong, untestable or missing, tell the learner and change `node.md`
@@ -53,11 +58,12 @@ in one step if the evidence supports it; never to what you expect of them.
   that check. Every time a subskill is tested, tell the caller whether the
   answer was unaided; the tool counts unaided checks in a row and refuses
   level 4 without two.
-- **A check that needed help ends the run.** After a hinted answer the
+- **A check that needed help breaks the streak.** After a hinted answer the
   subskill is at 3 with no unaided checks, and level 4 takes two more.
 - **Delayed** means other material came between the last time the idea was
-  discussed and the check, or the check opens a later session. A question asked
-  straight after the answer was given proves nothing above level 2.
+  discussed and the check, or the check opens a later session. Questions on
+  other subskills count as other material. A question asked straight after
+  the answer was given proves nothing above level 2.
 - **A different angle** is a question the first answer does not answer. Asking
   for the same thing again in other words is the same angle.
 - A vague or partly right answer is not right. Probe until you know which it
@@ -158,6 +164,9 @@ another leaf at the opening or in a review session.
   give a proof with one `sorry` and have it filled, or ask what a lemma states
   and where the proof uses it. Do not ask for a whole proof or a whole
   formalization.
+- Take a different angle from the subskill's last check, which the leaf's
+  latest log records. The tool counts checks, not angles, so this is the only
+  thing that stops one question, asked twice, from earning level 4.
 - Pass: the answer was right and unaided. The level holds, with two
   exceptions. A subskill at 3 goes to 4 when this pass is its second unaided
   check in a row; the tool knows the count and says so. A subskill below 3
