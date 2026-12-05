@@ -365,6 +365,19 @@ class TreeTest(unittest.TestCase):
         self.ok("focus", "--clear")
         self.assertEqual(self.ok("next").strip(), "a-one")
 
+    def test_next_offers_a_slipped_leaf_before_any_new_one(self):
+        self.write("b/one/node.md", leaf("b-one", 1, "done", (2, 4, 4, 4), ago(5)))
+        result = self.run_tool("next")
+        self.assertEqual(result.stdout.strip(), "b-one")
+        self.assertIn("slipped: 1 subskill", result.stderr)
+        self.assertEqual(self.ok("next", "a").strip(), "a-one")
+        self.ok("focus", "a")
+        self.assertEqual(self.ok("next").strip(), "a-one")
+        self.ok("focus", "--clear")
+        self.ok("record", "b-one", "1", "3", "--unaided")
+        self.ok("record", "b-one", "1", "4", "--unaided")
+        self.assertEqual(self.ok("next").strip(), "a-one")
+
     def test_next_prefers_active_leaf(self):
         self.write("b/one/node.md", leaf("b-one", 1, "active"))
         self.assertEqual(self.ok("next").strip(), "b-one")

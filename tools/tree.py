@@ -4,7 +4,8 @@
 Read:
   list [id] [--depth n]  print the tree (or one subtree) with status and progress
   next [id]              print the next leaf to learn, optionally within a subtree;
-                         with no id it rotates through the focus nodes if set
+                         with no id it rotates through the focus nodes if set.
+                         A done leaf that has slipped comes before any new one
   show <id>              print one node's details and its ancestors
   due [--under id] [--exclude id] [--prefer id] [--limit n]
                          subskills due for spaced review; slipped ones first,
@@ -421,8 +422,21 @@ def last_session(node):
                 if m.get("kind") == "session"), default="")
 
 
+def slipped_leaf(leaves):
+    """The first done leaf with a subskill below target, or None. A review
+    can hold a level but not teach, so such a leaf needs a session again."""
+    return next((n for n in leaves if n.slipped()), None)
+
+
 def cmd_next(args, roots, by_id):
     focus = [by_id[i] for i in load_focus()[0] if i in by_id]
+    scope = ([find(by_id, args.id)] if args.id else focus or roots)
+    back = slipped_leaf([leaf for n in scope for leaf in n.leaves()])
+    if back:
+        print(back.id)
+        print(f"(slipped: {len(back.slipped())} subskill(s) below target on a done leaf; "
+              "a session re-teaches those)", file=sys.stderr)
+        return
     if focus and not args.id:
         # Rotate: the focus node studied least recently, in list order when
         # none has been studied.
